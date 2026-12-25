@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kelly Down</title>
+<meta name="claude:search" content="A 3D and VR oil patch board game for one to eight players. Run an oil company on a prairie coast: put land up for auction, outbid the others, then drill one of 180 holes to three depths and hope for oil. Online play by tapping the name of an open game, computer rivals, and a view from ground level beside your own pumpjacks. Similar to classic oil drilling and lease bidding board games.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;700&family=Big+Shoulders+Display:wght@800;900&display=swap">
+<style>
+:root{--ink:#2a1712;--cream:#ffeccd;--red:#d23a1e;--gold:#ffc145;--teal:#155e63;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#d98a55;color:var(--ink);font:500 17px/1.4 Barlow,"Trebuchet MS",system-ui,sans-serif}
+h1,h2,b.f{font-family:"Big Shoulders Display",Impact,sans-serif;font-weight:900;line-height:1}
+button,input,select{font:inherit;color:inherit}
+button{min-height:46px;border:0;border-radius:8px;padding:8px 16px;cursor:pointer;background:var(--cream);font-weight:700}
+:is(button,input,select):focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#hud{position:fixed;inset:0;pointer-events:none}#hud button{pointer-events:auto}
+#left{position:absolute;top:10px;left:10px}#rnd{color:#fff;background:#2a1712d9;border-radius:6px;padding:3px 10px;font-size:15px;font-weight:700;display:inline-block;margin-bottom:4px}
+#seats{display:grid;gap:3px}
+#seats div{display:grid;grid-template-columns:15px minmax(0,1fr) auto auto;gap:8px;align-items:center;background:#2a1712d9;color:#fff;border-radius:6px;padding:2px 10px 2px 7px;font-size:15px}
+#seats i{width:15px;height:15px;border-radius:3px}#seats b{text-align:right}#seats em{font-style:normal;color:var(--gold);text-align:right;min-width:40px}
+#seats .on{background:var(--cream);color:var(--ink)}#seats .on em{color:#9c2410}
+#tools{position:absolute;top:10px;right:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:46vw}#tools button{font-size:15px;padding:6px 12px}
+@media(max-width:600px){#tools{max-width:124px}}
+#low{position:absolute;inset:auto 0 max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 10px}
+#say{background:#2a1712ea;color:#fff;border-radius:8px;padding:7px 16px;text-align:center;max-width:640px;white-space:pre-line}#say:empty{display:none}
+#bar{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;align-items:stretch}
+#bar button{background:var(--red);color:#fff}#bar button.q{background:var(--cream);color:var(--ink)}
+#me{background:var(--cream);border-radius:8px;padding:4px 16px;border-left:12px solid var(--red)}#me b{display:block;font-size:26px}#me span{font-size:15px}
+</style>
+<canvas id="c" aria-label="The oil field board on a prairie deck"></canvas>
+<div id="hud" hidden>
+  <div id="left"><div id="rnd"></div><div id="seats"></div></div>
+  <div id="tools"><button id="bvr2" hidden>Enter VR</button><button id="bview">Field view</button><button id="bride">Ride along: on</button><button id="bsnd">Sound on</button><button id="bmenu">Menu</button></div>
+  <div id="low"><div id="say" role="status"></div><div id="bar"><div id="me"><b class="f" id="mc"></b><span id="mi"></span></div><div id="acts" style="display:contents"></div></div></div>
+</div>
+<style>
+#menu{position:fixed;inset:0;overflow:auto;display:flex;background:linear-gradient(90deg,#4a1a10f5,#5c2114d0 46%,#5c211400 82%)}
+#menu .in{margin:auto 0;width:min(570px,100%);padding:22px 20px 28px;color:#fff}
+#menu h1{font-size:clamp(60px,12vw,104px);margin:0 0 6px;color:var(--gold);line-height:.86}#menu p{margin:0 0 14px;max-width:50ch}
+#rows{display:grid;gap:6px;margin-bottom:12px}#rows div{display:grid;grid-template-columns:26px minmax(0,1fr) minmax(0,190px);gap:9px;align-items:center}
+#rows i{height:26px;border-radius:5px}
+#menu :is(input,select){height:44px;border:0;border-radius:8px;padding:0 12px;background:var(--cream);color:var(--ink);width:100%}
+.go{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:10px}.go button{font-size:18px;min-height:54px}
+#menu .go button{color:var(--ink)}#menu :is(#bvr,#bhost){background:var(--red);color:#fff}#menu #bplay{background:var(--gold)}
+.tabs{display:flex;gap:4px;margin-bottom:14px}.tabs button{background:#ffffff26;color:#fff}.tabs button[aria-pressed=true]{background:var(--cream);color:var(--ink)}
+#pn label,.opt label{display:block;font-weight:700}.opt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:14px}
+#pn h2{font-size:27px;margin:18px 0 7px}#games{display:grid;gap:8px}#games p{margin:0;padding:14px 16px;border-radius:8px;background:#ffffff1f}#games button{min-height:68px;text-align:left;background:var(--gold);color:var(--ink);font-size:20px;line-height:1.2;padding:10px 16px}#games span{display:block;font-size:15px}#pn .go{margin-top:10px}#nnote{font-weight:700;color:var(--gold)}details{margin-top:12px;max-width:56ch}summary{cursor:pointer;font-weight:700;padding:8px 0}li{margin:3px 0}ol,ul{margin:0;padding-left:22px}
+table{border-collapse:collapse;margin:8px 0;font-size:15px}td,th{padding:3px 14px 3px 0;text-align:left;border-bottom:1px solid #ffffff3a}
+@media(max-width:700px){#menu{background:#4a1a10d9}}
+</style>
+<div id="menu"><div class="in">
+  <h1>Kelly Down</h1>
+  <p>Eight oil companies, one stretch of prairie coast, 180 places to drill. Win the land at auction, pick your depth, and hope it isn't dry.</p>
+  <div class="tabs" role="group" aria-label="How to play"><button id="tn" aria-pressed="false">Play together</button><button id="tl" aria-pressed="true">Play on my own</button></div>
+  <div class="opt"><label>Game ends<select id="oend"><option value="r12">After 12 rounds, quick</option><option value="r20" selected>After 20 rounds</option><option value="r30">After 30 rounds, long</option><option value="n500">First worth $500k</option><option value="n1000">First worth $1 million</option></select></label><label>Computer companies<select id="oai"><option value="1">Shrewd</option><option value="0">Relaxed</option></select></label></div>
+  <section id="pl"><div id="rows"></div><div class="go"><button id="bvr" disabled>Enter VR</button><button id="bplay">Play on this screen</button></div></section>
+  <section id="pn" hidden>
+    <p>Everyone opens this same address. One person hosts, everyone else taps the game's name.</p>
+    <label>Your company name<input id="nname" maxlength="12" autocomplete="off"></label>
+    <h2>Open games</h2><div id="games" aria-live="polite"></div>
+    <h2>Start your own</h2><label>Game name<input id="gname" maxlength="22" autocomplete="off"></label>
+    <div class="go"><button id="bhost">Host this game</button></div>
+    <p id="nnote" role="status"></p>
+  </section>
+  <div class="go"><button id="bres" hidden>Continue saved game</button></div>
+  <div id="vrnote">Looking for a headset…</div>
+  <details><summary>How to play</summary><ol>
+  <li><b>First round.</b> Each company starts with $100k. In turn, everyone picks up to 9 touching holes and puts them up for bids. The highest bidder gets the land.</li>
+  <li><b>After that,</b> your turn starts with payday, then you do one thing: put land up for bids, drill one hole, or pass.</li>
+  <li><b>Drill.</b> Oil may be at the 1st, 2nd or 3rd level, or not there at all. A strike raises every payday for the rest of the game.</li>
+  <li><b>Win.</b> When the game ends, the company worth the most wins. Worth is your cash plus 10 paydays.</li></ol>
+  <table><tr><th>Drill to</th><th>Land</th><th>Sea</th></tr><tr><td>1st level</td><td>$5k</td><td>$15k</td></tr><tr><td>2nd, after a dry 1st</td><td>$15k</td><td>$30k</td></tr><tr><td>3rd, after a dry 2nd</td><td>$30k</td><td>$45k</td></tr><tr><td>1st straight to 3rd</td><td>$50k</td><td>$85k</td></tr><tr><td>Full depth from new</td><td>$75k</td><td>$125k</td></tr><tr><th>Payday goes up by</th><th></th><th></th></tr><tr><td>Oil at 1st, 2nd, 3rd</td><td>$2k, $5k, $10k</td><td>$5k, $10k, $15k</td></tr></table>
+  <ul><li>Bids open at $3k a hole for 1 to 4 holes, or $15k for 5 to 9.</li><li>Once you hold three pieces of land, drill at least once on each before you can take more.</li><li>Oil comes in pools, so holes beside a strike are better bets.</li><li>Broke, with 12 dry holes and a payday under $10k? The bank lends $100k once. You pay back $150k, $10k a turn, after your payday reaches $30k.</li></ul></details>
+  <details><summary>Controls</summary><ul><li><b>VR:</b> trigger picks. Hold it and sweep to mark several holes. Grip clears your marks. B/Y drops you into the field and back. At the table, sticks move you around and closer, and stick click recentres.</li><li><b>VR, in the field:</b> left stick walks, right stick turns.</li><li><b>Mouse:</b> click holes, drag to look, wheel to zoom, V changes view, W A S D walks in the field.</li><li><b>Touch:</b> tap holes, drag to look, pinch to zoom.</li></ul></details>
+</div></div>
+<script>
+{
+'use strict';
+const $=i=>document.getElementById(i),cv=$('c'),LITE=window.KD_LITE??/OculusBrowser|Quest|Pico|Android/i.test(navigator.userAgent);
+const gl=cv.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance',xrCompatible:true});
+if(!gl){$('vrnote').textContent='This browser has no WebGL 2, so the game cannot start. Try a current Chrome or Edge.';$('bplay').disabled=true;throw Error('no webgl2')}
+/* ===== maths (column-major 4x4) ===== */
+const TAU=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,ease=t=>t*t*(3-2*t);
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.hypot(...a)||1));
+const T=(x,y,z)=>[1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1],S=(x,y=x,z=x)=>[x,0,0,0,0,y,0,0,0,0,z,0,0,0,0,1],ID=S(1);
+const RX=a=>{const c=Math.cos(a),s=Math.sin(a);return[1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1]},RY=a=>{const c=Math.cos(a),s=Math.sin(a);return[c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]},RZ=a=>{const c=Math.cos(a),s=Math.sin(a);return[c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1]};
+const mm=(a,b)=>{const o=new Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o},M=(...a)=>a.reduce(mm);
+const mp=(m,p)=>[0,1,2].map(i=>m[i]*p[0]+m[4+i]*p[1]+m[8+i]*p[2]+m[12+i]),md=(m,p)=>[0,1,2].map(i=>m[i]*p[0]+m[4+i]*p[1]+m[8+i]*p[2]);
+const rinv=m=>{const o=[m[0],m[4],m[8],0,m[1],m[5],m[9],0,m[2],m[6],m[10],0,0,0,0,1];for(let r=0;r<3;r++)o[12+r]=-(o[r]*m[12]+o[4+r]*m[13]+o[8+r]*m[14]);return o};
+const persp=(f,a,n,r)=>{const t=1/Math.tan(f/2);return[t/a,0,0,0,0,t,0,0,0,0,(r+n)/(n-r),-1,0,0,2*r*n/(n-r),0]};
+const lookM=(e,t)=>{const z=norm(sub(e,t)),x=norm(cross([0,1,.0001],z)),y=cross(z,x);return[...x,0,...y,0,...z,0,...e,1]};
+const h3=(x,y,z)=>{const s=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453;return s-Math.floor(s)};
+let sd=11;const R=(a=1,b=0)=>{sd=sd*16807%2147483647;return b+sd/2147483647*(a-b)};
+/* ===== shaders ===== */
+const prog=(v,f)=>{const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const o=gl.createShader(t);gl.shaderSource(o,'#version 300 es\nprecision highp float;precision highp sampler2DShadow;\n'+s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o));gl.attachShader(p,o)}gl.linkProgram(p);const u={};for(let i=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i--;){const n=gl.getActiveUniform(p,i).name;u[n]=gl.getUniformLocation(p,n)}return{p,u}};
+const SUN=norm([-.62,.46,-.5]),COMMON=`const vec3 SUN=vec3(${SUN.map(v=>v.toFixed(5))}),SC=vec3(1.,.76,.47),TOP=vec3(.2,.38,.66),HOR=vec3(1.,.72,.48);
+float h2(vec2 p){p=mod(p,4096.);return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+vec3 sky(vec3 d){float y=max(d.y,0.);vec3 c=mix(HOR,TOP,1.-exp(-y*3.2));float s=max(dot(d,SUN),0.);return c+SC*(pow(s,900.)*5.+pow(s,9.)*.28);}
+vec3 fin(vec3 c){c=c*(1.+c*.12)/(1.+c*.42)*1.16;return pow(c,vec3(1./2.2));}`;
+/* kinds: 0 matte, 1 glossy, 3 stubble field, 4 tinted matte, 5 tinted glossy, 6 glowing, 7 tinted glowing, 8 board land, 9 board sea, 10 planks */
+const P1=prog(`layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in vec4 aC;uniform mat4 uM,uV,uP,uS;out vec3 vP,vN,vC,vL;out vec4 vS;flat out int vK;
+void main(){vK=int(aC.a*255.+.5);vec4 w=uM*vec4(aP,1);vP=w.xyz;vL=aP;vN=mat3(uM)*aN;vC=pow(aC.rgb,vec3(2.2));vS=uS*vec4(w.xyz+normalize(vN)*${LITE?'.0017':'.001'},1);gl_Position=uP*uV*w;}`,
+`in vec3 vP,vN,vC,vL;in vec4 vS;flat in int vK;uniform vec3 uE,uTint;uniform float uT;uniform sampler2DShadow uSh;out vec4 o;`+COMMON+`
+float shd(){vec3 p=vS.xyz/vS.w*.5+.5;if(p.x<0.||p.y<0.||p.x>1.||p.y>1.||p.z>1.)return 1.;p.z-=.0005;float e=.0004;return(texture(uSh,p+vec3(e,e,0))+texture(uSh,p+vec3(-e,e,0))+texture(uSh,p+vec3(e,-e,0))+texture(uSh,p+vec3(-e,-e,0)))*.25;}
+float lod(float w){return clamp(1.5-w*.9,0.,1.);}
+void main(){vec3 v=normalize(uE-vP),n=normalize(vN);if(dot(n,v)<0.)n=-n;vec3 b=vK==4||vK==5||vK==7?pow(uTint,vec3(2.2)):vC;float gl=0.;
+if(vK==3){float d=length(fwidth(vL.xz));float r=sin(vL.x*9.+ns(vL.xz*.15)*4.);b*=1.+.16*r*lod(d*9.)+.35*(ns(vL.xz*5.)-.5)*lod(d*5.)+.3*(ns(vL.xz*.09)-.5);b=mix(b,b*vec3(.72,.8,.5),smoothstep(.52,.6,ns(vL.xz*.028+7.)));}
+if(vK==10){float p=vL.z/.14,f=fract(p),d=fwidth(p);b*=.8+.3*h2(vec2(floor(p),floor(vL.x/2.+floor(p)*.37)));b*=1.-.55*(1.-smoothstep(.0,.06,min(f,1.-f)))*lod(d*3.);b*=.88+.24*ns(vec2(vL.x*3.,vL.z*70.));}
+if(vK==8){vec2 q=vL.xz*10.+vec2(.5,0.),f=min(fract(q),1.-fract(q));float d=length(fwidth(vL.xz)),e=min(f.x,f.y);b*=1.+.22*sin(vL.z*2400.+ns(vL.xz*60.)*3.)*lod(d*2400.)+.45*(ns(vL.xz*2600.)-.5)*lod(d*2600.)+.4*(ns(vL.xz*170.)-.5)*lod(d*170.)+.25*(ns(vL.xz*34.)-.5);
+ float aa=max(fwidth(q.x),fwidth(q.y));b=mix(b,vec3(.62,.47,.31)*(.8+.4*ns(vL.xz*700.)),1.-smoothstep(.016,.022+aa,e));}
+if(vK==9){float d=length(fwidth(vL.xz));vec2 p=vL.xz*42.+uT*vec2(.35,.22),p2=vL.xz*700.-uT*vec2(1.1,.7);vec2 g=(vec2(ns(p+vec2(.3,0)),ns(p+vec2(0,.3)))-ns(p))*.5*lod(d*42.)+(vec2(ns(p2+vec2(.3,0)),ns(p2+vec2(0,.3)))-ns(p2))*.6*lod(d*700.);n=normalize(vec3(-g.x,1.,-g.y));gl=1.;
+ vec2 q=vL.xz*10.+vec2(.5,0.),f=min(fract(q),1.-fract(q));float aa=max(fwidth(q.x),fwidth(q.y));b=mix(b,b*1.5+.03,(1.-smoothstep(.008,.014+aa,min(f.x,f.y)))*step(.5,fract((q.x+q.y)*5.)));}
+float s=shd();vec3 c=b*(SC*max(dot(n,SUN),0.)*s*2.1+mix(vec3(.38,.25,.17),vec3(.5,.52,.66),n.y*.5+.5)*.85);
+vec3 r=reflect(-v,n);if(vK==1||vK==5||gl>0.){float f=.05+.6*pow(1.-max(dot(n,v),0.),4.);c+=sky(vec3(r.x,abs(r.y),r.z))*f*.75+SC*pow(max(dot(r,SUN),0.),70.)*s*.8;}
+if(vK==6||vK==7)c=b*1.9;float D=length(uE-vP);c=mix(sky(normalize(vec3(-v.x,.012,-v.z))),c,exp(-max(D-3.,0.)*.0085));o=vec4(fin(c),1);}`);
+const PS=prog(`layout(location=0)in vec3 aP;uniform mat4 uM,uS;void main(){gl_Position=uS*uM*vec4(aP,1);}`,`void main(){}`);
+const PT=prog(`layout(location=0)in vec3 aP;layout(location=1)in vec2 aU;uniform mat4 uM,uV,uP;out vec2 vU;void main(){vU=aU;gl_Position=uP*uV*uM*vec4(aP,1);}`,`in vec2 vU;uniform sampler2D uX;uniform vec4 uC;out vec4 o;void main(){vec4 t=texture(uX,vU);if(t.a<.01)discard;o=vec4(t.rgb*uC.rgb,t.a)*uC.a;}`);
+const PK=prog(`out vec2 q;void main(){q=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(q,.99999,1);}`,`in vec2 q;uniform mat4 uV,uP;uniform float uT;out vec4 o;`+COMMON+`void main(){vec3 d=normalize(transpose(mat3(uV))*vec3((q.x+uP[2][0])/uP[0][0],(q.y+uP[2][1])/uP[1][1],-1.));vec3 c=sky(d);if(d.y<.004)c=mix(vec3(.42,.27,.13),c,exp(d.y*30.-.1));if(d.y>.02){vec2 p=d.xz/(d.y+.12)*1.4+uT*.008;float n=ns(p*1.1)*.5+ns(p*2.3)*.28+ns(p*4.7)*.14+ns(p*9.)*.08;c=mix(c,mix(vec3(1.,.55,.36),vec3(1.,.86,.62),n),smoothstep(.48,.76,n)*smoothstep(.02,.2,d.y)*.8);}o=vec4(fin(c),1);}`);
+/* ===== mesh builder ===== */
+const hex=h=>[h>>16&255,h>>8&255,h&255],css=h=>'#'+h.toString(16).padStart(6,'0');
+class Mesh{constructor(){this.f=[];this.c=[];this.m=ID}
+ at(...a){this.m=a.length?M(...a):ID;return this}
+ v(p,n,c,k){p=mp(this.m,p);n=norm(md(this.m,n));this.f.push(...p);this.c.push(n[0]*127,n[1]*127,n[2]*127,0,c[0],c[1],c[2],k)}
+ tri(a,b,c,col,k=0,n){if(typeof col=='number')col=hex(col);n=n||norm(cross(sub(b,a),sub(c,a)));this.v(a,n,col,k);this.v(b,n,col,k);this.v(c,n,col,k)}
+ quad(a,b,c,d,col,k,n){this.tri(a,b,c,col,k,n);this.tri(a,c,d,col,k,n)}
+ box(x,y,z,w,h,d,col,k=0){w/=2;h/=2;d/=2;for(let a=0;a<3;a++)for(const s of[-1,1]){const p=(u,v)=>{const q=[0,0,0];q[a]=s;q[(a+1)%3]=u*s;q[(a+2)%3]=v;return[x+q[0]*w,y+q[1]*h,z+q[2]*d]},n=[0,0,0];n[a]=s;this.quad(p(-1,-1),p(1,-1),p(1,1),p(-1,1),col,k,n)}return this}
+ cyl(x,y,z,r0,r1,h,n,col,k=0){if(typeof col=='number')col=hex(col);const q=(r0-r1)/h;for(let i=0;i<n;i++){const A=[Math.cos(i/n*TAU),Math.sin(i/n*TAU)],B=[Math.cos((i+1)/n*TAU),Math.sin((i+1)/n*TAU)],p=(u,r,Y)=>[x+u[0]*r,Y,z+u[1]*r],na=[A[0],q,A[1]],nb=[B[0],q,B[1]],a0=p(A,r0,y),b0=p(B,r0,y),a1=p(A,r1,y+h),b1=p(B,r1,y+h);
+  this.v(a0,na,col,k);this.v(b1,nb,col,k);this.v(b0,nb,col,k);if(r1>.001){this.v(a0,na,col,k);this.v(a1,na,col,k);this.v(b1,nb,col,k);this.tri([x,y+h,z],b1,a1,col,k,[0,1,0])}if(r0>.01)this.tri([x,y,z],a0,b0,col,k,[0,-1,0])}return this}
+ ball(x,y,z,rx,ry,rz,col,k=0,n=10,m=7){if(typeof col=='number')col=hex(col);const p=(i,j)=>{const a=i/n*TAU,b=j/m*Math.PI;return[Math.cos(a)*Math.sin(b),Math.cos(b),Math.sin(a)*Math.sin(b)]};for(let i=0;i<n;i++)for(let j=0;j<m;j++){const q=[p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1)];for(const t of j==0?[0,2,3]:j==m-1?[0,1,2]:[0,1,2,0,2,3])this.v([x+q[t][0]*rx,y+q[t][1]*ry,z+q[t][2]*rz],[q[t][0]/rx,q[t][1]/ry,q[t][2]/rz],col,k)}return this}
+ torus(R0,r,col,k=0,n=16,m=7,arc=1){if(typeof col=='number')col=hex(col);const p=(i,j)=>{const a=i/n*TAU*arc,b=j/m*TAU,q=[Math.cos(a)*Math.cos(b),Math.sin(a)*Math.cos(b),Math.sin(b)];return[[Math.cos(a)*R0+q[0]*r,Math.sin(a)*R0+q[1]*r,q[2]*r],q]};for(let i=0;i<n;i++)for(let j=0;j<m;j++){const q=[p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1)];for(const t of[0,1,2,0,2,3])this.v(q[t][0],q[t][1],col,k)}return this}
+ done(){const n=this.f.length/3,b=new ArrayBuffer(n*20),F=new Float32Array(b),I=new Int8Array(b),U=new Uint8Array(b);let r=0;for(let i=0;i<n;i++){F[i*5]=this.f[i*3];F[i*5+1]=this.f[i*3+1];F[i*5+2]=this.f[i*3+2];r=Math.max(r,Math.hypot(F[i*5],F[i*5+1],F[i*5+2]));for(let j=0;j<4;j++){I[i*20+12+j]=this.c[i*8+j];U[i*20+16+j]=this.c[i*8+4+j]}}
+  const a=gl.createVertexArray();gl.bindVertexArray(a);const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,b,gl.STATIC_DRAW);for(const[i,s,t,o]of[[0,3,gl.FLOAT,0],[1,3,gl.BYTE,12],[2,4,gl.UNSIGNED_BYTE,16]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,s,t,i>0,20,o)}return{a,n,r,vb}}}
+const mesh=f=>{const m=new Mesh;f(m);return m.done()};
+const quadT=(()=>{const a=gl.createVertexArray();gl.bindVertexArray(a);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-.5,-.5,0,0,0,.5,-.5,0,1,0,.5,.5,0,1,1,-.5,-.5,0,0,0,.5,.5,0,1,1,-.5,.5,0,0,1]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,20,0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.FLOAT,false,20,12);return{a,n:6}})();
+const tex=(c,t)=>{t=t||gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);const e=gl.getExtension('EXT_texture_filter_anisotropic');if(e)gl.texParameterf(gl.TEXTURE_2D,e.TEXTURE_MAX_ANISOTROPY_EXT,8);return t};
+const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')},rr=(c,x,y,w,h,r)=>{c.beginPath();c.roundRect(x,y,w,h,r);c.fill()};
+const FD=p=>`900 ${p}px "Big Shoulders Display",Impact,sans-serif`,FB=p=>`700 ${p}px Barlow,"Trebuchet MS",sans-serif`;
+/* ===== rules (money is in thousands) ===== */
+const W=15,H=12,N=W*H,COST={1:[5,15],2:[15,30],3:[30,45],D:[50,85],F:[75,125]},GAIN=[[0,2,5,10],[0,5,10,15]],ORD=['','1st','2nd','3rd'];
+const $k=v=>v<0?'-'+$k(-v):v>=1000?'$'+(v/1000).toFixed(2)+'M':'$'+v+'k',net=p=>p.cash+10*p.sal-p.owed;
+const near=c=>{const x=c%W,z=Math.floor(c/W),o=[];if(x)o.push(c-1);if(x<W-1)o.push(c+1);if(z)o.push(c-W);if(z<H-1)o.push(c+W);return o};
+const joined=L=>{if(!L.length)return true;const s=new Set(L),q=[L[0]];s.delete(L[0]);for(const c of q)for(const d of near(c))if(s.delete(d))q.push(d);return!s.size};
+const minBid=k=>k<5?3*k:15,vnoise=(x,z,s)=>{const i=Math.floor(x),j=Math.floor(z),e=t=>t*t*(3-2*t),u=e(x-i),v=e(z-j),h=(a,b)=>h3(a+s%997,b+s%613,s%389);return mix(mix(h(i,j),h(i+1,j),u),mix(h(i,j+1),h(i+1,j+1),u),v)};
+/* a new coast for every game: the lowest 40% of the map is sea */
+const rough=(s,x,z)=>vnoise(x/4.2,z/4.2,s)+.5*vnoise(x/1.9+40,z/1.9,s)+.14*vnoise(x/.7+90,z/.7,s)+((x-7)*Math.cos(s)+(z-5.5)*Math.sin(s))/9*.6;
+const mkSea=s=>{const v=Array.from({length:N},(_,c)=>rough(s,c%W,Math.floor(c/W))),t=v.slice().sort((a,b)=>a-b)[Math.floor(N*.4)];return v.map(q=>q<t?1:0)};
+/* oil lies in pools, and nobody but the host's copy knows where */
+const mkOil=()=>{const s=1+Math.floor(Math.random()*1e6),v=Array.from({length:N},(_,c)=>vnoise((c%W)/2.6,Math.floor(c/W)/2.6,s)),r=v.map((q,i)=>i).sort((a,b)=>v[a]-v[b]),o=[];r.forEach((c,i)=>{const p=.28+.64*i/N,k=Math.random();o[c]=Math.random()<p?(k<.37?1:k<.7?2:3):0});return o};
+const mkG=(pl,opt,lobby)=>{const seed=1+Math.floor(Math.random()*1e6),first=lobby?0:Math.floor(Math.random()*pl.length);return{seed,sea:mkSea(seed),oil:mkOil(),own:Array(N).fill(-1),ls:Array(N).fill(-1),w:Array(N).fill(0),nl:0,first,turn:first,round:0,phase:'turn',bid:null,win:-1,opt,lobby:!!lobby,pl:pl.map((p,id)=>({...p,id,cash:100,sal:5,dry:0,hits:0,owed:0,loan:0}))}};
+/* w: 0 untouched, 1 to 3 dry down to that level, 4 to 6 producing from level 1 to 3 */
+const lands=(g,id)=>{const m=new Map;for(let c=0;c<N;c++)if(g.own[c]==id){const l=g.ls[c];m.set(l,m.get(l)||g.w[c]>0)}return m};
+const canLease=(g,id)=>{const l=lands(g,id);return l.size<3||[...l.values()].every(Boolean)};
+const rigs=(g,c)=>{const w=g.w[c],s=g.sea[c];return(w==0?[['1',0,1],['F',0,3]]:w==1?[['2',1,2],['D',1,3]]:w==2?[['3',2,3]]:[]).map(([r,from,to])=>({r,from,to,cost:COST[r][s]}))};
+const actor=g=>g.phase=='bid'?g.bid.to:g.turn,canLoan=p=>!p.loan&&p.dry>=12&&p.sal<10&&p.cash<15;
+const leader=g=>g.pl.reduce((a,b)=>net(b)>net(a)?b:a);
+/* find who may bid next; when nobody can, the leader is left as the one 'to' play and the land is sold */
+const nextBid=g=>{const b=g.bid,n=g.pl.length;for(let k=1;k<=n;k++){const j=(b.to+k)%n;if(j==b.hi)break;if(b.inn[j]&&g.pl[j].cash>b.amt&&canLease(g,j)){b.to=j;return}b.inn[j]=0}b.to=b.hi};
+const sale=(g,out)=>{const b=g.bid;if(b.to!=b.hi)return;const p=g.pl[b.hi];p.cash-=b.amt;for(const c of b.cells){g.own[c]=b.hi;g.ls[c]=g.nl}g.nl++;g.phase='turn';g.bid=null;out({k:'sold',id:p.id,amt:b.amt,cells:b.cells});nextTurn(g,out)};
+const nextTurn=(g,out)=>{g.turn=(g.turn+1)%g.pl.length;if(g.turn==g.first){g.round++;const[e,v]=[g.opt[0],+g.opt.slice(1)];if(e=='r'?g.round>v:g.round>1&&(net(leader(g))>=v||g.round>80)){g.round--;g.win=leader(g).id;g.phase='over';return out({k:'over',id:g.win})}}
+ const p=g.pl[g.turn],ev={k:'turn',id:p.id,pay:0,back:0};if(g.round){p.cash+=ev.pay=p.sal;if(p.owed&&p.sal>=30){ev.back=Math.min(10,p.owed);p.cash-=ev.back;p.owed-=ev.back}}out(ev)};
+/* the only way the game changes; returns false if the move is not allowed */
+const move=(g,id,a,out)=>{if(g.lobby||g.win>=0||actor(g)!=id)return false;const p=g.pl[id];
+ if(g.phase=='bid'){const b=g.bid;if(a.a=='bid'){const v=a.amt|0;if(v<=b.amt||v>p.cash)return false;b.amt=v;b.hi=id;nextBid(g);out({k:'bid',id,amt:v});sale(g,out);return true}
+  if(a.a=='out'){b.inn[id]=0;nextBid(g);out({k:'out',id});sale(g,out);return true}return false}
+ if(a.a=='pass'){out({k:'pass',id});nextTurn(g,out);return true}
+ if(a.a=='loan'){if(!canLoan(p))return false;p.loan=1;p.cash+=100;p.owed=150;out({k:'loan',id});return true}
+ if(a.a=='lease'){const L=Array.isArray(a.cells)?a.cells.map(Number):[];if(!L.length||L.length>9||new Set(L).size<L.length||!L.every(c=>Number.isInteger(c)&&c>=0&&c<N&&g.own[c]<0)||!joined(L)||!canLease(g,id)||p.cash<minBid(L.length))return false;
+  g.phase='bid';g.bid={cells:L,by:id,hi:id,to:id,amt:minBid(L.length),inn:g.pl.map(()=>1)};nextBid(g);out({k:'open',id,amt:g.bid.amt,cells:L});sale(g,out);return true}
+ if(a.a=='drill'){const c=a.c|0;if(!g.round||c<0||c>=N||g.own[c]!=id)return false;const r=rigs(g,c).find(q=>q.r==a.r);if(!r||p.cash<r.cost)return false;p.cash-=r.cost;const o=g.oil[c],hit=o>r.from&&o<=r.to?o:0,ev={k:'drill',id,c,from:r.from,to:r.to,hit,cost:r.cost,gain:0};
+  if(hit){g.w[c]=3+hit;p.sal+=ev.gain=GAIN[g.sea[c]][hit];p.hits++}else{g.w[c]=r.to;p.dry++}out(ev);nextTurn(g,out);return true}
+ return false};
+/* ===== computer companies: they only look at what everyone can see ===== */
+const odds=(g,c)=>{const x=c%W,z=Math.floor(c/W);let a=1.8,b=3;for(let j=-2;j<3;j++)for(let i=-2;i<3;i++){const X=x+i,Z=z+j,d=i*i+j*j;if(!d||X<0||Z<0||X>=W||Z>=H)continue;const w=g.w[Z*W+X],k=1/d;if(w>3){a+=k;b+=k}else if(w){a+=k*[0,.45,.25,0][w];b+=k}}return a/b};
+const left=g=>g.opt[0]=='r'?+g.opt.slice(1)-g.round:Math.max(6,24-g.round);
+const worthOf=(g,c,r)=>{const p=odds(g,c),q=[0,.37*p,.33*p,.3*p],m=r.from==0?1:r.from==1?1-q[1]:1-q[1]-q[2];let v=-r.cost;for(let l=r.from+1;l<=r.to;l++)v+=q[l]/m*GAIN[g.sea[c]][l]*(left(g)+10);if(r.to<3&&left(g)>1){const n={r:'',from:r.to,to:r.to+1,cost:COST[r.to+1][g.sea[c]]};v+=.7*(1-q[r.to]/m)*Math.max(0,worthOf(g,c,n))}return v};
+const grow=(g,c,sc,k)=>{const L=[c];while(L.length<k){let b=-1,bs=-1e9;for(const q of L)for(const d of near(q))if(g.own[d]<0&&!L.includes(d)){const s=sc(d)+near(d).filter(e=>L.includes(e)).length*6+Math.random();if(s>bs){bs=s;b=d}}if(b<0)break;L.push(b)}return L};
+const cellV=(g,c)=>worthOf(g,c,rigs({...g,w:[0],sea:[g.sea[c]]},0)[0])*(g.sea[c]?1:.9);
+const pickLand=(g,id,sharp=1)=>{const rich=g.pl[id].cash,sc=c=>cellV(g,c)*(g.sea[c]?clamp(rich/110,.3,1.15):1.6);let best=null,bs=-1e9;for(let t=0;t<(sharp?14:3);t++){const c=Math.floor(Math.random()*N);if(g.own[c]>=0)continue;const L=grow(g,c,sc,rich<15?Math.floor(rich/3):9);if(rich<minBid(L.length))continue;const s=L.reduce((a,q)=>a+sc(q),0)*(L.length<5?.6:1);if(s>bs){bs=s;best=L}}return best};
+const think=(g,sharp)=>{const id=actor(g),p=g.pl[id],T=left(g);
+ if(g.phase=='bid'){const b=g.bid,v=b.cells.map(c=>Math.max(0,cellV(g,c))).sort((x,y)=>y-x).reduce((a,q,i)=>a+q*Math.pow(.82,i),0),mineOpen=g.own.filter((o,c)=>o==id&&!g.w[c]).length,h=((id*7919+b.cells[0]*104729+g.round*31)%100)/100;
+  const lim=Math.min(p.cash*(g.round?.6:.62),v*(sharp?.34:.2)*(.6+h*.9)/(1+mineOpen/9))*(T<4?.35:1);const gap=lim-b.amt,step=gap>18?6+Math.floor(Math.random()*5):gap>7?3+Math.floor(Math.random()*3):1+Math.floor(Math.random()*2),q=b.amt+step;return q<=lim&&q<=p.cash?{a:'bid',amt:q}:{a:'out'}}
+ if(canLoan(p))return{a:'loan'};
+ if(g.round){let best=null,bs=0,open=0;for(let c=0;c<N;c++)if(g.own[c]==id){if(!g.w[c])open++;for(const r of rigs(g,c)){if(r.cost>p.cash)continue;const v=worthOf(g,c,r)-(r.cost>p.cash*.7?r.cost*.6:0)-(sharp?r.cost*.15:Math.random()*60);if(v>bs){bs=v;best={a:'drill',c,r:r.r}}}}
+  const need=open<3&&T>4&&canLease(g,id)&&p.cash>=15&&Math.random()<.75;if(best&&!need)return best;const L=T>2&&canLease(g,id)?pickLand(g,id,sharp):null;if(L&&(need||!best))return{a:'lease',cells:L};if(best)return best}
+ else{const L=pickLand(g,id,sharp);if(L)return{a:'lease',cells:L}}
+ return{a:'pass'}};
+/* ===== the board: 15 by 12 holes, land and sea ===== */
+const COL=[0xe03a26,0x2473d8,0xffc21f,0x8546c9,0x12a594,0xff7f1a,0xf062a0,0xf3efe4],CN=['Badlands','Bluestem','Canola','Thistle','Slough','Lynx','Wild Rose','Snowbird'];
+const TY=.8,U=.1,AMP=.02,cx=(c,y=0)=>[(c%W-7)*U,TY+y,(Math.floor(c/W)-5.5)*U];
+let MAP=null;const mkMap=g=>{const v=[];for(let c=0;c<N;c++)v.push(rough(g.seed,c%W,Math.floor(c/W)));const th=v.slice().sort((a,b)=>a-b)[Math.floor(N*.4)];
+ const h=(x,z)=>{const i=clamp(Math.round(x),0,W-1),j=clamp(Math.round(z),0,H-1),s=g.sea[j*W+i],d=Math.hypot(x-i,z-j),q=rough(g.seed,x,z)-th,t=s?Math.min(-.3,q):.2+Math.max(0,q)*.5;return mix(t,q,ease(clamp((d-.24)/.3,0,1)))};
+ return{h,y:(x,z)=>clamp(h(x,z)*AMP,0,.016)}};
+const gy=c=>MAP.y(c%W,Math.floor(c/W)),gyW=(x,z)=>MAP.y(clamp(x/U+7,-.5,W-.5),clamp(z/U+5.5,-.5,H-.5));
+const PATCH=[0xd9b43c,0x7f9a3a,0xc99a4a,0x9aa545,0xe2c534,0x8f7044,0x6f8c3c];
+const mkBoard=g=>mesh(m=>{const n=LITE?4:6,nx=W*n,nz=H*n,X=i=>i/n-.5,P=(i,j)=>{const x=X(i),z=X(j),h=MAP.h(x,z);return{x:(x-7)*U,z:(z-5.5)*U,gx:x,gz:z,h}},pts=[];for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++)pts.push(P(i,j));const at=(i,j)=>pts[clamp(j,0,nz)*(nx+1)+clamp(i,0,nx)];
+ const Y=p=>TY+clamp(p.h*AMP,-.004,.016),nor=(i,j)=>norm([Y(at(i-1,j))-Y(at(i+1,j)),2*U/n,Y(at(i,j-1))-Y(at(i,j+1))]),sand=hex(0xe9cf9a);
+ for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const q=[[i,j],[i,j+1],[i+1,j+1],[i+1,j]],p=q.map(a=>at(...a)),hi=Math.max(...p.map(a=>a.h)),lo=Math.min(...p.map(a=>a.h)),ci=Math.floor(i/n),cj=Math.floor(j/n);
+  if(hi>0){const base=hex(PATCH[Math.floor(h3(ci,cj,g.seed%91)*PATCH.length)]);const V=q.map((a,k)=>{const t=clamp((p[k].h-.02)/.13,0,1);return[[p[k].x,Y(p[k]),p[k].z],nor(...a),sand.map((s,z)=>mix(s,base[z],t))]});for(const k of[0,1,2,0,2,3])m.v(...V[k],8)}
+  if(lo<.02)for(const k of[0,1,2,0,2,3]){const t=clamp(-p[k].h/.55,0,1);m.v([p[k].x,TY,p[k].z],[0,1,0],[mix(58,8,t),mix(160,62,t),mix(158,84,t)],9)}}
+ /* the block it stands on shows the three levels you drill through */
+ const hx=W*U/2,hz=H*U/2,LY=[[0,.018,0x6b4a2c],[.018,.055,0xc98a4b],[.055,.095,0x9c4a30],[.095,.14,0x4b3a44]];for(const[a,b,c]of LY)for(const s of[-1,1]){m.box(0,TY-(a+b)/2-.001,s*(hz-.002),hx*2,b-a,.004,c);m.box(s*(hx-.002),TY-(a+b)/2-.001,0,.004,b-a,hz*2,c)}
+ for(const s of[-1,1])for(const t of[-1,1])m.box(s*(hx+.004),TY-.07,t*(hz+.004),.026,.156,.026,0x3a2a22,1);for(const s of[-1,1]){m.box(0,TY-.148,s*(hz+.006),hx*2,.016,.022,0x3a2a22,1);m.box(s*(hx+.006),TY-.148,0,.022,.016,hz*2,0x3a2a22,1)}
+ /* hole collars */
+ for(let c=0;c<N;c++){const p=cx(c,gy(c)),s=g.sea[c];if(s)m.at(T(p[0],p[1]+.001,p[2]),RX(Math.PI/2)).torus(.0105,.0032,0xf07a2a,1,12,5);else m.at().cyl(p[0],p[1]-.002,p[2],.013,.012,.005,12,0x8d8579,1);m.at().cyl(p[0],p[1]+(s?.0005:.0031),p[2],.0072,.0072,.0006,10,0x120c0a)}});
+/* fences round each piece of land, and plugs in the dry holes */
+const DRYC=[0,0xf6ead2,0xffb22e,0x6a3a86];
+const mkField=g=>mesh(m=>{m.box(0,-1,0,.001,.001,.001,0);for(let c=0;c<N;c++){const o=g.own[c];if(o<0)continue;const x=c%W,z=Math.floor(c/W),k=COL[g.pl[o].c];
+ for(const[dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Z=z+dz;if(X>=0&&Z>=0&&X<W&&Z<H&&g.ls[Z*W+X]==g.ls[c])continue;for(let i=0;i<4;i++){const t=(i+.5)/4-.5,gx=x+dx*.462+(dz?t*.96:0),gz=z+dz*.462+(dx?t*.96:0),y=MAP.y(gx,gz);m.box((gx-7)*U,TY+y+.001,(gz-5.5)*U,dx?.0045:.0246,.009,dz?.0045:.0246,k,1)}}
+ const w=g.w[c],p=cx(c,gy(c));if(w>0&&w<4){m.cyl(...p,.017,.015,.006,14,DRYC[w],1);for(let i=0;i<w;i++){const a=i/w*TAU+.5,r=w>1?.008:0;m.cyl(p[0]+Math.cos(a)*r,p[1]+.006,p[2]+Math.sin(a)*r,.0022,.0022,.011,6,0x2a1712)}if(w==3)for(const q of[-1,1])m.at(T(p[0],p[1]+.021,p[2]),RY(.8),RZ(q*Math.PI/4)).box(0,0,0,.034,.005,.005,0xd23a1e,1);m.at()}}});
+/* pumpjack, in metres when drawn at 1/75 */
+const jackM=[1,2,3].map(l=>mesh(m=>{m.box(0,.12,0,1.4,.24,4.6,0x9a938a);for(const s of[-1,1]){m.at(T(s*.42,.2,-.2),RZ(s*.13)).box(0,1.45,0,.14,3,.14,0,5);m.at(T(s*.42,.2,-.2),RZ(s*.13),RX(.42)).box(0,1.55,0,.11,3.2,.11,0,5);m.at()}
+ m.box(0,3.12,-.2,.7,.16,.5,0,5);m.box(0,.55,1.5,.62,.75,.9,0x4d4743,1).cyl(0,.24,2.1,.2,.2,.7,8,0x38302c,1);m.cyl(0,0,-2.35,.1,.1,1.05,8,0xb9b2a6,1).box(0,.85,-2.35,.5,.12,.12,0xb9b2a6,1);
+ for(let i=0;i<l;i++){const x=1.9,z=-1.5+i*1.65;m.cyl(x,0,z,.68,.68,1.7,16,0xf3ead8,1).cyl(x,1.7,z,.7,.1,.22,16,0,5).cyl(x,.85,z,.695,.695,.2,16,0,5)}}));
+const beamM=mesh(m=>{m.box(0,.12,0,.26,.34,4.1,0,5);m.at(T(0,.05,-2.02));for(let i=-2;i<3;i++)m.at(T(0,.05+i*.26,-2.02-.16+Math.abs(i)*.05)).box(0,0,0,.34,.3,.42,0,5);m.at();for(const s of[-1,1])m.box(s*.2,-.02,1.9,.08,.3,.3,0x4d4743,1)}),crankM=mesh(m=>{for(const s of[-1,1]){m.box(s*.42,.35,0,.12,1.3,.24,0x4d4743,1);m.box(s*.42,-.28,0,.16,.6,.95,0,5)}}),rodM=mesh(m=>m.box(0,-.5,0,1,1,1,0xcfc8bb,1));
+/* offshore platform */
+const platM=[1,2,3].map(l=>mesh(m=>{for(const x of[-1,1])for(const z of[-1,1]){m.cyl(x*1.6,-.6,z*1.6,.17,.17,3.2,8,0xf0c22c,1)}for(const y of[.7,1.9])for(const s of[-1,1]){m.box(s*1.6,y,0,.1,.1,3.2,0xf0c22c,1);m.box(0,y,s*1.6,3.2,.1,.1,0xf0c22c,1)}
+ m.box(0,2.65,0,4.3,.3,4.3,0,5);m.box(0,2.83,0,4.1,.06,4.1,0x6d655d);m.box(-1.15,3.5,1.1,1.5,1.3,1.4,0xf3ead8,1).box(-1.15,3.62,.38,1.1,.3,.05,0x2b5563,1);m.cyl(-1.2,4.16,1.1,.75,.75,.1,16,0x4d4743);
+ for(let i=0;i<l;i++)m.cyl(1.45,2.85,-1.3+i*1.15,.46,.46,1.2,12,0xf3ead8,1).cyl(1.45,3.4,-1.3+i*1.15,.475,.475,.2,12,0,5);
+ for(const x of[-1,1])for(const z of[-1,1])m.at(T(-.6+x*.42,2.85,-.9+z*.42),RZ(x*.09),RX(-z*.09)).box(0,1.7,0,.09,3.5,.09,0xd23a1e,1);m.at();for(let i=0;i<4;i++)m.box(-.6,3.4+i*.75,-.9,.95-i*.16,.07,.95-i*.16,0xd23a1e,1);
+ m.at(T(-1.9,2.8,-1.9),RZ(.75),RX(-.4)).box(0,1.4,0,.1,2.8,.1,0x8d8579,1)}));
+const flameM=mesh(m=>m.ball(0,.35,0,.2,.5,.2,0xff8a1f,6,8,6).ball(0,.22,0,.12,.28,.12,0xffe08a,6,7,5));
+/* the rig that comes to drill */
+const rigM=mesh(m=>{m.box(0,1,0,3.4,.22,3.4,0,5);for(const x of[-1,1])for(const z of[-1,1])m.box(x*1.45,.5,z*1.45,.2,1,.2,0x4d4743,1);
+ const Y=[1.1,3,4.9,6.7,8.4],w=y=>1.25-(y-1.1)*.118,bar=(a,b,t,c)=>{const d=sub(b,a),l=Math.hypot(...d),u=norm(d),s=norm(cross(u,Math.abs(u[1])>.9?[1,0,0]:[0,1,0])),q=cross(s,u);m.m=[...s,0,...u,0,...q,0,...a,1];m.box(0,l/2,0,t,l,t,c,1);m.at()};
+ for(let i=0;i<4;i++){const a=w(Y[i]),b=w(Y[i+1]);for(const[x,z,X,Z]of[[1,1,-1,1],[-1,1,-1,-1],[-1,-1,1,-1],[1,-1,1,1]]){bar([x*a,Y[i],z*a],[x*b,Y[i+1],z*b],.13,0xf3ead8);bar([x*a,Y[i],z*a],[X*b,Y[i+1],Z*b],.07,0xd23a1e);bar([x*b,Y[i+1],z*b],[X*b,Y[i+1],Z*b],.09,0xf3ead8)}}
+ m.box(0,8.5,0,1,.25,1,0,5);m.box(-.9,1.7,.95,1.1,1.2,.9,0xf3ead8,1);for(let i=0;i<4;i++)m.at(T(2.1,.3+i*.16,0),RX(Math.PI/2)).cyl(0,-1.5,0,.07,.07,3,6,0x8d8579,1);m.at()});
+const pipeB=mesh(m=>m.cyl(0,0,0,.09,.05,.8,10,0,5).cyl(0,.8,0,.05,.13,.2,10,0,5)),pipeM=mesh(m=>m.cyl(0,0,0,.09,.09,1,10,0xb9b2a6,1)),blockM=mesh(m=>m.box(0,0,0,.5,.6,.5,0xffc145,1).cyl(0,-.7,0,.16,.2,.5,8,0x4d4743,1)),blobM=mesh(m=>m.ball(0,0,0,1,1,1,0,5,7,5)),confM=mesh(m=>m.quad([-.5,-.3,0],[.5,-.3,0],[.5,.3,0],[-.5,.3,0],0,7));
+/* people */
+const SKIN=[0xe8b48c,0x8a5636,0xf0c8a4,0xb9794c];
+const sitM=mesh(m=>{const V=0xffe98a;m.at(T(0,0,.03),S(1,1,.62)).cyl(0,-.85,0,.185,.215,.5,18,0,4).cyl(0,-.35,0,.215,.1,.15,18,0,4).cyl(0,-.56,0,.206,.211,.05,18,V).at().cyl(0,-.22,.02,.075,.066,.09,12,0x5e4632);
+ for(const s of[-1,1]){m.at(T(s*.2,-.31,.02)).ball(0,0,0,.075,.075,.07,0,4,10,7).at(T(s*.2,-.31,.02),RZ(s*.16),RX(.35)).cyl(0,-.26,0,.05,.066,.26,10,0,4).cyl(0,-.17,0,.061,.063,.035,10,V).at(T(s*.243,-.55,-.07),RX(1.25)).ball(0,0,0,.052,.052,.052,0,4,8,6).cyl(0,-.2,0,.042,.05,.2,10,0,4).ball(0,-.23,0,.045,.055,.045,0x6d4a2c)}});
+const headM=[0,1,2,3].map(h=>mesh(m=>{const s=SKIN[h];m.ball(0,0,0,.092,.115,.1,s,0,16,12).ball(0,-.012,-.1,.016,.022,.018,s);for(const x of[-1,1])m.ball(x*.034,.014,-.088,.013,.015,.01,0xffffff,1,8,6).ball(x*.034,.013,-.0965,.007,.008,.005,0x2a1712,1,6,4).ball(x*.093,0,0,.014,.026,.018,s);
+ m.at(T(0,-.045,-.083),RZ(Math.PI+.45)).torus(.026,.005,0x8a3a2a,0,10,5,.36).at();if(h==1||h==2)m.ball(0,-.07,-.03,.075,.05,.07,h==1?0x2a1712:0xa8642f,0,12,7);if(h==0||h==3)m.ball(0,-.02,.05,.098,.13,.07,h?0x2a1712:0xc98a3a,0,12,8);
+ m.at(T(0,.045,0)).cyl(0,0,-.012,.128,.125,.01,20,0,5).ball(0,.005,0,.112,.09,.118,0,5,18,12).box(0,.075,0,.026,.05,.17,0,5).box(0,.042,-.112,.04,.026,.02,0xffffff,1)}));
+const handM=mesh(m=>m.ball(0,0,0,.035,.03,.045,0xb9794c,0,10,7)),ctlM=mesh(m=>m.at(RX(-.25)).cyl(0,-.02,.04,.017,.02,.03,10,0x3a2a22,1).box(0,-.012,.06,.034,.03,.11,0x3a2a22,1).ball(0,0,0,.02,.02,.03,0,5)),rayM=mesh(m=>m.box(0,0,-.5,.0035,.0035,1,0xffffff,6)),dotM=mesh(m=>m.ball(0,0,0,1,1,1,0,7,10,7));
+/* ===== the site office deck on the prairie ===== */
+const worldM=mesh(m=>{sd=7;m.quad([-260,-.6,260],[260,-.6,260],[260,-.6,-260],[-260,-.6,-260],0xc79543,3,[0,1,0]);
+ m.quad([-3.2,0,2.8],[3.2,0,2.8],[3.2,0,-2.8],[-3.2,0,-2.8],0xa8754a,10,[0,1,0]);m.box(0,-.09,0,6.4,.17,5.6,0x6d4a30);
+ for(let i=0;i<9;i++){const x=-3.1+i*.775;m.box(x,.45,-2.72,.07,.95,.07,0x7d5232);if(i<4||i>5)m.box(x,.45,2.72,.07,.95,.07,0x7d5232)}for(let i=0;i<7;i++)m.box(3.12,.45,-2.7+i*.9,.07,.95,.07,0x7d5232);
+ for(const y of[.5,.93]){m.box(0,y,-2.72,6.3,.06,.05,0x8f6040);m.box(3.12,y,0,.05,.06,5.5,0x8f6040);m.box(-1.9,y,2.72,2.4,.06,.05,0x8f6040);m.box(1.9,y,2.72,2.4,.06,.05,0x8f6040)}
+ /* table on drums */
+ m.box(0,TY-.18,0,1.66,.045,1.36,0x9a6a42,1);for(const x of[-1,1])for(const z of[-1,1]){const c=x*z>0?0xd23a1e:0x155e63;m.at(T(x*.52,0,z*.38)).cyl(0,0,0,.23,.23,TY-.2,20,c,1);for(const y of[.02,.2,.4,.575])m.at(T(x*.52,y,z*.38),RX(Math.PI/2)).torus(.232,.011,c,1,20,5)}m.at();
+ /* site trailer along the west side */
+ m.box(-4.9,1.35,0,3,2.7,7.4,0xf1e2c4,1).box(-4.9,.35,0,3.04,.5,7.44,0xd23a1e,1).box(-4.9,2.76,0,3.3,.12,7.8,0x6d655d).box(-3.38,1.0,.7,.06,2,.95,0x155e63,1).ball(-3.33,1,.35,.04,.04,.04,0xffc145,1);for(const z of[-2.2,2.5])m.box(-3.39,1.6,z,.05,.85,1.3,0x2b4a55,1).box(-3.37,1.6,z,.05,.06,1.4,0xf8f2e4).box(-3.37,1.12,z,.09,.08,1.5,0xf8f2e4);
+ /* cooler, chair, propane */
+ m.box(2.5,.2,-2.2,.62,.38,.4,0x2473d8,1).box(2.5,.43,-2.2,.66,.09,.44,0xf8f2e4,1).cyl(-2.8,0,2.2,.16,.16,.42,14,0xf3efe4,1).cyl(-2.8,.42,2.2,.1,.06,.1,10,0xf3efe4,1);
+ /* pickup */
+ m.at(T(6.2,-.6,4.4),RY(.5));m.box(0,.75,0,1.9,.55,5.2,0xe8e0d0,1).box(0,1.35,-.35,1.7,.75,1.9,0xe8e0d0,1).box(0,1.4,-.35,1.74,.45,1.7,0x2b3f48,1).box(0,1.12,1.7,1.9,.25,1.75,0xe8e0d0,1).box(0,1.2,1.7,1.6,.16,1.6,0x3a2a22).box(0,.6,-2.62,1.9,.22,.1,0x8d8579,1);for(const x of[-1,1])for(const z of[-1.6,1.6])m.at(T(6.2,-.6,4.4),RY(.5),T(x*.9,.4,z),RZ(Math.PI/2)).cyl(0,-.13,0,.4,.4,.26,16,0x221a18).cyl(0,-.14,0,.2,.2,.28,12,0xb9b2a6,1);m.at();
+ /* road, power line, bales, tank farm, elevator, bushes, low hills */
+ m.quad([-260,-.585,17],[260,-.585,17],[260,-.585,11.5],[-260,-.585,11.5],0xb08a5e,0,[0,1,0]);
+ for(let i=-8;i<9;i++){const x=i*24+6;m.cyl(x,-.6,20,.14,.1,8.5,7,0x5e4632);m.box(x,7.3,20,.1,.12,2.2,0x5e4632);if(i<8)for(const z of[-.9,.9])for(let k=0;k<6;k++){const f=t=>7.4-1.1*4*t*(1-t),a=k/6,b=(k+1)/6;m.at(T(x+a*24,f(a),20+z),RZ(Math.atan2(f(b)-f(a),4))).box(2,0,0,4.05,.025,.025,0x3a2a22)}m.at()}
+ for(let i=0;i<46;i++){const a=R(TAU),r=16+R(95),x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.abs(z-14)<6)continue;m.at(T(x,.15,z),RY(R(3)),RX(Math.PI/2)).cyl(0,-.65,0,.78,.78,1.3,14,0xd9ae55).cyl(0,.651,0,.5,.5,.004,12,0xb98a3a)}m.at();
+ for(let i=0;i<4;i++){const x=26+i*7.5;m.cyl(x,-.6,-34,3,3,5.5,22,0xf3ead8,1).cyl(x,4.9,-34,3.05,.3,1,22,0xe3d6bc,1).cyl(x,1.6,-34,3.03,3.03,.5,22,0xd23a1e,1)}
+ m.box(-62,6,-88,9,13.5,10,0xb5452c).box(-62,14.8,-88,4.6,5.5,9,0xb5452c).box(-62,17.7,-88,5.4,.5,9.6,0x4d4743).box(-52.5,1.6,-88,10,4.6,8,0xf1e2c4);for(let i=0;i<3;i++)m.cyl(-73-i*7,-.6,-88,3,3,10,18,0xcfc8bb,1).cyl(-73-i*7,9.4,-88,3.1,.2,2,18,0xcfc8bb,1);
+ for(let i=0;i<60;i++){const a=R(TAU),r=24+R(100),x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.abs(z-14)<7)continue;const s=1+R(1.6);m.ball(x,-.6+s*.6,z,s*1.3,s,s*1.2,[0x74803a,0x8d8a3c,0x5f7038][i%3],0,8,5)}
+ for(let i=0;i<22;i++){const a=i/22*TAU,s=.5+h3(i,3,1);m.ball(Math.cos(a)*225,-7,Math.sin(a)*225,46,10+s*13,46,[0xa4793f,0xb58a4a,0x8c7a42][i%3],0,14,7)}});
+const BIG=[[13,-15,.9,1.35,0],[-9,-27,2.6,1.5,1],[33,-9,-.6,1.5,4],[-34,-20,.4,1.6,2],[8,-52,1.8,1.7,5],[-20,30,3.6,1.5,3],[44,26,4.4,1.6,1]];
+/* ===== sound ===== */
+let AC,mute=false;const audio=()=>{if(!AC)try{AC=new(self.AudioContext||self.webkitAudioContext)}catch(e){}AC?.resume?.()};
+const tone=(f,t=0,l=.2,v=.12,ty='sine',f2)=>{if(!AC||mute)return;const o=AC.createOscillator(),g=AC.createGain(),n=AC.currentTime+t;o.type=ty;o.frequency.setValueAtTime(f,n);if(f2)o.frequency.exponentialRampToValueAtTime(f2,n+l);g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(v,n+.012);g.gain.exponentialRampToValueAtTime(.0008,n+l);o.connect(g).connect(AC.destination);o.start(n);o.stop(n+l+.05)};
+const noise=(l,f,v,ty='lowpass',q=1,t=0)=>{if(!AC||mute)return;const n=AC.sampleRate*l|0,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.min(1,i/n*12,(1-i/n)*3);const s=AC.createBufferSource(),w=AC.createBiquadFilter(),g=AC.createGain();s.buffer=b;w.type=ty;w.Q.value=q;w.frequency.value=f;g.gain.value=v;s.connect(w).connect(g).connect(AC.destination);s.start(AC.currentTime+t)};
+const snd={mark:()=>tone(620,0,.05,.05,'triangle'),un:()=>tone(420,0,.05,.04,'triangle'),open:()=>[523,659].forEach((f,i)=>tone(f,i*.11,.3,.1,'triangle')),bid:()=>tone(780+Math.random()*90,0,.12,.08,'triangle'),out:()=>tone(240,0,.14,.05,'triangle',180),gavel:()=>{for(const t of[0,.17]){noise(.07,900,1,'lowpass',2,t);tone(190,t,.09,.25,'triangle',90)}},
+ rig:()=>{noise(.5,300,.5);tone(70,0,.5,.2,'sawtooth',62)},grind:l=>{noise(.34,240+l*130,.55,'bandpass',.8);tone(58+l*9,0,.32,.12,'sawtooth',54+l*9)},clank:()=>{tone(1320,0,.18,.06,'square',900);noise(.05,2600,.4,'bandpass',3)},
+ oil:l=>{noise(2.2,700+l*250,.9);tone(55,0,1.6,.3,'sine',38);[392,494,587,784,988].slice(0,2+l).forEach((f,i)=>tone(f,.25+i*.1,.5,.13,'triangle'))},dry:()=>{noise(.5,500,.4);tone(196,.05,.35,.12,'triangle',147);tone(147,.4,.5,.12,'triangle',98)},pay:()=>[1047,1319].forEach((f,i)=>tone(f,i*.07,.16,.07,'triangle')),mine:()=>[523,784].forEach((f,i)=>tone(f,i*.12,.3,.1)),win:()=>[392,523,659,784,659,784,1047].forEach((f,i)=>tone(f,i*.14,.5,.13,'triangle')),bird:()=>[2300,2900,2500,3300,2700,2100].forEach((f,i)=>tone(f,i*.12,.12,.011,'sine',f*.85))};
+/* ===== game state on screen ===== */
+let clock=0,phase='menu',G=null,view=0,Q=[],cur=null,msg='',news='',field=false,ride=true,sel=[],tgt=-1,pvs=[],RT=[],timers=[],skill=1,gopt='r20',uiDirty=true,parts=[],fPos={x:0,z:0,yaw:0},wasField=null;
+try{ride=localStorage.kdRide!='0'}catch(e){}
+const later=(t,f)=>timers.push({t:clock+t,f}),say=t=>{msg=t;uiDirty=true};
+const NET={role:null,conns:new Map,up:null,shut:null};
+const rid=n=>Array.from({length:n},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random()*24)]).join('');
+let KEY=rid(16);try{KEY=sessionStorage.kdKey||(sessionStorage.kdKey=KEY)}catch(e){}
+const boss=()=>NET.role!='guest',idle=()=>!cur&&!Q.length,locals=()=>G.pl.filter(p=>p.human&&!p.peer);
+const mine=()=>phase=='play'&&G&&!G.lobby&&G.win<0&&idle()&&actor(G)==view&&G.pl[view].human;
+const txTo=(id,m)=>NET.conns.get(id)?.(JSON.stringify(m)),tx=m=>{if(NET.role!='host')return;if(NET.cast)NET.cast(JSON.stringify(m))},up=m=>{if(NET.role=='guest')NET.up?.(JSON.stringify(m))};
+/* guests never get the oil map until the game is over; the big lists travel as short strings */
+const BIGL=['sea','own','ls','w','oil'],enc=a=>String.fromCharCode(...a.map(v=>v+49)),dec=s=>Array.from(String(s),c=>c.charCodeAt(0)-49);
+const mask=g=>{const o={...g,pl:g.pl.map(({key,peer,...q})=>q)};if(g.win<0)delete o.oil;for(const k of BIGL)if(o[k])o[k]=enc(o[k]);return o};
+const unmask=g=>{for(const k of BIGL)if(typeof g[k]=='string')g[k]=dec(g[k]);if(!g.oil)g.oil=Array(N).fill(0);return g};
+const clone=g=>({...g,own:g.own.slice(),ls:g.ls.slice(),w:g.w.slice(),bid:g.bid&&{...g.bid},pl:g.pl.map(p=>({...p}))});
+const sync=()=>{if(NET.role=='host')for(const p of G.pl)if(p.peer)txTo(p.peer,{k:'G',me:p.id,g:mask(G)})};
+/* G is what has been decided, SH is what is drawn; Q holds events still to be played out */
+let SH=null;const show=ev=>Q.push({ev,g:clone(G)});
+const store=()=>{try{return JSON.parse(localStorage.kdSave||'null')}catch(e){return null}},save=()=>{if(phase!='play'||NET.role=='guest'||G.lobby)return;try{if(G.win>=0)localStorage.removeItem('kdSave');else localStorage.kdSave=JSON.stringify({g:G,skill,net:NET.role=='host'?NET.gname||1:0})}catch(e){}};
+const act=(id,a)=>{if(!G||!idle())return false;const ok=move(G,id,a,ev=>{show(ev);tx({k:'ev',ev,g:mask(G)})});if(ok)save();return ok};
+const play=a=>{audio();if(!mine())return;if(NET.role=='guest'){if(clock-(play.t||-9)<.6)return;play.t=clock;up({k:'act',...a})}else act(view,a);sel=[];tgt=-1};
+/* marking holes */
+const mark=(L,t=-1)=>{sel=L;tgt=t;uiDirty=true;const m={k:'pv',id:view,cells:L};up(m);tx(m)};
+const cost=c=>G.sea[c]?'sea':'land';
+const tap=(c,paint)=>{if(!mine()||G.phase=='bid')return;const o=G.own[c];
+ if(o<0){if(!canLease(G,view))return paint||say('You hold land with no well on it yet. Drill at least once on each piece before taking more.');if(sel.includes(c)){if(paint)return;const L=sel.filter(q=>q!=c);if(!joined(L))return say('The holes have to stay touching. Take one off the edge instead.');snd.un();return mark(L)}
+  if(sel.length&&!near(c).some(q=>sel.includes(q))){if(paint)return;snd.mark();return mark([c])}if(sel.length>8)return paint||say('Nine holes is the most you can put up at once.');snd.mark();return mark([...sel,c])}
+ if(paint)return;if(o!=view)return say(`That is ${G.pl[o].name}'s land. ${what(G,c)}`);if(!G.round)return say('No drilling until everyone has had a turn at land.');snd.mark();mark([],c);say(`${what(G,c)} ${rigs(G,c).length?'How deep?':''}`)};
+const what=(g,c)=>{const w=g.w[c];return w==0?`Untouched ${cost(c)} hole.`:w<3?`Dry at the ${ORD[w]} level.`:w==3?'Dry all the way down. Nothing more to try.':`Producing from the ${ORD[w-3]} level, +${$k(GAIN[g.sea[c]][w-3])} every payday.`};
+const pickForMe=()=>{const L=sel.length&&sel.length<9?grow(G,sel[0],c=>cellV(G,c),9):pickLand(G,view,1);if(L){snd.mark();mark(L)}};
+/* what everyone reads */
+const nm=id=>id==view&&SH.pl[id].human&&phase=='play'&&locals().length<2?'You':SH.pl[id].name,vb=(id,a,b)=>nm(id)=='You'?a:b;
+const prompt=()=>{if(phase!='play'||SH.lobby||SH.win>=0)return'';const id=actor(SH),me=id==view&&SH.pl[id].human;if(SH.phase=='bid'){const b=SH.bid;if(b.to==b.hi)return'';return me?`${b.cells.length} holes at ${$k(b.amt)}. Bid higher or drop out?`:`${SH.pl[id].name} is thinking about a bid`}
+ if(!me)return`${SH.pl[id].name}'s turn`;const who=locals().length>1?SH.pl[id].name+', your turn':'Your turn';return!SH.round?`${who}. Pick up to 9 touching holes to put up for bids.`:`${who}. Tap your land to drill, or open land to put it up for bids.`};
+const tell=t=>{news=t??news;const p=prompt();msg=news&&p?news+'\n'+p:news||p;uiDirty=true};
+const EV=e=>({open:1.5,bid:.75,out:.45,sold:1.5,pass:.6,loan:1.6,turn:e.pay&&e.id==view?.7:.35,over:.6}[e.k]??DT0(e)+2.6);
+const DT0=e=>1.3+(e.from?.35:0)+((e.hit||e.to)-e.from)*1.35;
+const begin1=e=>{const P=phase=='play',s=P?snd:new Proxy({},{get:()=>()=>{}});if(e.k!='drill')SH=cur.g;uiDirty=true;for(const r of RT)r.pv=null;pvs=[];
+ if(e.k=='open'){s.open();tell(`${nm(e.id)} put${vb(e.id,'','s')} ${e.cells.length} hole${e.cells.length>1?'s':''} up. Bids open at ${$k(e.amt)}.`)}
+ if(e.k=='bid'){s.bid();tell(`${nm(e.id)} bid${vb(e.id,'','s')} ${$k(e.amt)}.`)}if(e.k=='out'){s.out();tell(`${nm(e.id)} drop${vb(e.id,'','s')} out.`)}
+ if(e.k=='sold'){s.gavel();tell(`Sold! ${nm(e.id)} ${vb(e.id,'get','gets')} ${e.cells.length} hole${e.cells.length>1?'s':''} for ${$k(e.amt)}.`)}
+ if(e.k=='pass')tell(`${nm(e.id)} pass${vb(e.id,'','es')}.`);if(e.k=='loan'){s.pay();tell(`${nm(e.id)} borrow${vb(e.id,'','s')} $100k from the bank.`)}
+ if(e.k=='turn'){const p=SH.pl[e.id];if(p.human&&!NET.role&&P)view=e.id;if(e.id==view&&p.human){s.mine();if(e.pay){s.pay();news+=` Payday: +${$k(e.pay)}${e.back?`, less ${$k(e.back)} to the bank`:''}.`}}tell()}
+ if(e.k=='over'){s.win();const w=SH.pl[e.id];news='';say(`${nm(e.id)} win${vb(e.id,'','s')}, worth ${$k(net(w))}!\nThe gold spots show the oil nobody found.`);for(let i=0;i<90;i++)parts.push({f:1,p:[R(.6,-.6),TY+1+R(.7),R(.6,-.6)],v:[R(.15,-.15),-R(.35,.15),R(.15,-.15)],r:R(6),c:COL[i%8],s:.02,l:9})}
+ if(e.k=='drill'){s.rig();news='';say(`${nm(e.id)} drill${vb(e.id,'','s')} ${e.to-e.from>1?(e.from?'straight to the 3rd level':'to full depth'):'to the '+ORD[e.to]+' level'} for ${$k(e.cost)}…`);
+  if(P&&ride&&e.id==view&&SH.pl[view].human&&!field){wasField={...fPos};const q=cx(e.c),wells=SH.w.flatMap((w,c)=>w>3&&c!=e.c?[cx(c)]:[]);let bs=-9;for(let k=0;k<16;k++){const a=k/16*TAU+.2,x=q[0]+Math.sin(a)*.155,z=q[2]+Math.cos(a)*.155;if(Math.abs(x)>.74||Math.abs(z)>.59)continue;let s=.12;for(const w of wells)for(const f of[.35,.6,.8,1,1.2])s=Math.min(s,Math.hypot(mix(q[0],x,f)-w[0],mix(q[2],z,f)-w[2]));s-=Math.hypot(x,z)*.012;if(s>bs){bs=s;fPos={x,z,yaw:0}}}const d=[q[0]-fPos.x,q[2]-fPos.z];fPos.yaw=Math.atan2(-d[0],-d[1]);setField(true)}}};
+const drillStep=e=>{const t=cur.t,D=DT0(e);if(t<D){const k=Math.floor(t/.3);if(t>.8&&k!=cur.k){cur.k=k;if(phase=='play')snd.grind(e.from+Math.max(0,(t-1.3)/1.35))}}
+ else if(!cur.done){cur.done=1;SH=cur.g;const p=SH.pl[e.id];uiDirty=true;if(e.hit){if(phase=='play')snd.oil(e.hit);news=`Oil at the ${ORD[e.hit]} level! ${nm(e.id)=='You'?'Your':p.name+"'s"} payday goes up ${$k(e.gain)} to ${$k(p.sal)}.`}else{if(phase=='play')snd.dry();news=`Dry at the ${ORD[e.to]} level.`}say(news)}
+ if(cur.done){const q=cx(e.c,gy(e.c)),n=e.hit?(LITE?2:4):t<D+.4?1:0;for(let i=0;i<n&&t<D+1.9;i++){const s=(LITE?.0016:.0013)*(1+Math.random());e.hit?parts.push({p:[q[0],q[1]+.02,q[2]],v:[R(.045,-.045),R(.66,.48)+e.hit*.05,R(.045,-.045)],r:0,c:0x1c1210,s,l:2.2,g:.95}):parts.push({p:[q[0],q[1]+.012,q[2]],v:[R(.08,-.08),R(.09,.02),R(.08,-.08)],r:0,c:0xcaa67a,s:s*2.6,l:.8,g:.12})}}};
+const end1=e=>{SH=cur.g;cur=null;if(e.k=='drill'&&wasField){fPos=wasField;wasField=null;setField(false)}sel=[];tgt=-1;uiDirty=true;if(idle()&&e.k!='over')tell()};
+/* the computer takes its turn on the host */
+const drive=()=>{if(!boss()||!G||G.lobby||G.win>=0||!idle()||drive.b)return;const id=actor(G),p=G.pl[id];if(p.human)return;drive.b=true;const g=G,a=think(G,skill),ok=()=>G==g&&idle()&&actor(G)==id&&!p.human,w=G.phase=='bid'?.35+Math.random()*.4:.9;
+ if(a.a=='lease')later(.35,()=>{if(ok()){pvs=a.cells;tx({k:'pv',id,cells:a.cells})}});later(w,()=>{drive.b=false;if(ok())act(id,a)||act(id,{a:G.phase=='bid'?'out':'pass'})})};
+const newMap=()=>{if(MAP?.seed==SH.seed)return;MAP=mkMap(SH);MAP.seed=SH.seed;if(boardM){gl.deleteBuffer(boardM.vb);gl.deleteVertexArray(boardM.a)}boardM=mkBoard(SH);fKey=''};let boardM=null,fieldM=null,fKey='';
+const stage=()=>{Q=[];cur=null;SH=clone(G);RT=G.pl.map(()=>({hd:null}));parts=[];drive.b=false;timers=[];sel=[];tgt=-1;pvs=[];news='';wasField=null;setField(false);fPos={x:0,z:.2,yaw:0};newMap()};
+const enter=()=>{phase='play';$('menu').hidden=true;$('hud').hidden=false;$('bvr2').hidden=!vrOK||!!xr;stage();tell('');save()};
+const start=l=>{G=mkG(l,gopt);const h=G.pl.find(p=>p.human&&!p.peer);view=h?h.id:0;if(!NET.role&&G.pl[G.turn].human)view=G.turn;enter();sync()};
+const demo=()=>{skill=1;G=mkG([0,1,2,3,4,5].map(i=>({name:CN[i],human:false,c:i})),'r20');for(let i=0;i<150&&G.win<0;i++){const a=think(G,1);move(G,actor(G),a,()=>{})}if(G.win>=0)G.win=-1,G.phase='turn';stage()};
+const toMenu=()=>{phase='menu';$('hud').hidden=true;$('menu').hidden=false;$('bres').hidden=!store();msg='';if(xr)xr.end();demo();setTimeout(()=>{if(phase=='menu'&&!$('pn').hidden)browse()},700)};
+/* ===== playing together: the host's copy decides everything ===== */
+const note=t=>$('nnote').textContent=t;let LB=[];
+const clean=t=>{t=String(t||'').replace(/\s+/g,' ').trim().slice(0,12);return!t||t.toLowerCase()=='you'?'Wildcat':t};
+const opts=()=>{gopt=$('oend').value;skill=+$('oai').value};
+const lobby=()=>{const old=G?.lobby?G:null;G=mkG(LB,gopt,true);if(old){G.seed=old.seed;G.sea=old.sea}view=0;const f=phase=='play'&&old;if(f){SH=clone(G);RT=G.pl.map(()=>({hd:null}))}else enter();say(`Others open ${location.host||'this page'} and tap “${NET.gname}”\n${LB.length} of 8 companies here`);sync();tx({k:'say',t:'Waiting for the host to start'})};
+const freeC=L=>COL.findIndex((_,i)=>!L.some(p=>p.c==i));
+const okPv=L=>Array.isArray(L)&&L.length<10?L.map(Number).filter(c=>Number.isInteger(c)&&c>=0&&c<N):[];
+const okWk=w=>w&&Number.isFinite(+w.x)&&Number.isFinite(+w.z)?{x:clamp(+w.x,-.8,.8),z:clamp(+w.z,-.65,.65),yaw:+w.yaw||0}:null;
+const okHd=h=>Array.isArray(h)&&h.length==8&&h.every(v=>Math.abs(+v)<9)?h.map(Number):null;
+const fromPeer=(id,t)=>{let m;try{m=JSON.parse(t)}catch(e){return}if(NET.role!='host'||!m||!G)return;const p=G.pl.find(q=>q.peer==id);
+ if(m.k=='hello'&&p)return resync(id);
+ if(m.k=='hello'){let name=clean(m.name);const key=String(m.key).slice(0,40),L=G.lobby?LB:G.pl;let q=L.find(x=>x.key==key)||(!G.lobby&&L.find(x=>x.key&&!x.human&&x.name==name));const back=!!q;
+  if(!back){const b=name.slice(0,10);for(let i=2;L.some(x=>x.name==name);i++)name=b+' '+i;if(G.lobby){if(L.length>7){const i=L.findLastIndex(x=>!x.human);if(i<0)return txTo(id,{k:'full'});L.splice(i,1)}q={c:freeC(L)};L.push(q)}else{q=L.find(x=>!x.human&&!x.key);if(!q)return txTo(id,{k:'full'})}q.name=name;q.key=key}
+  q.human=true;q.peer=id;snd.mine();if(G.lobby){lobby();resync(id)}else{drive.b=false;timers=[];fixQ();sync();resync(id);say(`${q.name} ${back?'is back':'takes over a company'}`)}return}
+ if(m.k=='bye')return gone(id);if(!p)return;
+ if(m.k=='act'&&!act(p.id,m)&&!idle())pend=[p.id,m,clock];if(m.k=='pv'&&actor(G)==p.id&&idle()){pvs=okPv(m.cells);tx({k:'pv',id:p.id,cells:pvs})}
+ if(m.k=='wk'){RT[p.id].wk=okWk(m.w);tx({k:'wk',id:p.id,w:RT[p.id].wk})}if(m.k=='hd')RT[p.id].hd=okHd(m.h)};
+/* a guest's move that lands while the host is still watching the last one */
+let pend=null;
+/* names and seats can change while events are still playing out */
+const fixQ=()=>{for(const g of[SH,cur?.g,...Q.map(q=>q.g)])if(g)g.pl.forEach((p,i)=>{p.name=G.pl[i].name;p.human=G.pl[i].human;p.peer=G.pl[i].peer});uiDirty=true};
+const gone=id=>{if(!NET.conns.delete(id)||!G)return;if(G.lobby){const i=LB.findIndex(p=>p.peer==id);if(i>=0){LB.splice(i,1);lobby()}return}const p=G.pl.find(q=>q.peer==id);if(!p)return;p.peer=null;p.human=false;if(RT[p.id])RT[p.id].hd=RT[p.id].wk=null;fixQ();sync();say(`${p.name} dropped out. The computer plays until they rejoin.`)};
+const fromHost=t=>{let m;try{m=JSON.parse(t)}catch(e){return}if(NET.role!='guest')return;
+ if(m.k=='G'){const g=unmask(m.g),f=!G||phase!='play'||G.lobby!=g.lobby||G.seed!=g.seed;G=g;view=m.me;if(f)enter();else if(G.lobby||idle()){SH=clone(G);if(RT.length!=G.pl.length)RT=G.pl.map(()=>({hd:null}));uiDirty=true}else(Q[Q.length-1]||cur).g=clone(G);return}
+ if(m.k=='full')return lose('That game already has 8 people.');if(m.k=='bye')return lose('The host closed the game.');if(!G)return;
+ if(m.k=='say')say(m.t);if(m.k=='ev'){G=unmask(m.g);show(m.ev)}if(m.k=='pv'&&m.id!=view&&idle()&&actor(G)==m.id)pvs=okPv(m.cells);if(m.k=='wk'&&RT[m.id]&&m.id!=view)RT[m.id].wk=okWk(m.w);if(m.k=='hds'&&Array.isArray(m.a))m.a.forEach((h,i)=>{if(RT[i])RT[i].hd=okHd(h)})};
+const drop=()=>{NET.end=null;NET.up=null;busy(false);const c=NET.shut;NET.role=null;NET.shut=null;NET.conns.clear();return c},lose=t=>{drop()?.();toMenu();tab(true);note(t)};
+const leave=()=>{if(!NET.role)return;const e=NET.end;if(e)for(const t of[0,150,300,430])setTimeout(e,t);const c=drop();setTimeout(()=>c&&c(),500)};
+const RELAYS=window.KD_RELAYS||['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt'],ROOT='kellydown/q7rm2xw9ka/',low=n=>rid(n).toLowerCase(),ME=low(12);
+const EN=new TextEncoder,DE=new TextDecoder,mstr=t=>{const b=EN.encode(t);return[b.length>>8,b.length&255,...b]};
+const relay=(url,on)=>{let ws,buf,hb,isUp=false,dead=false,heard=0,wait=1000;const subs=[];
+ const raw=(h,b)=>{const l=[];let n=b.length;do{l.push(n%128|(n>127?128:0));n>>=7}while(n);const p=new Uint8Array(1+l.length+b.length);p[0]=h;p.set(l,1);p.set(b,1+l.length);if(ws.readyState==1)ws.send(p)},sub=t=>raw(0x82,[0,1,...mstr(t),0]);
+ const go=()=>{buf=new Uint8Array(0);const me=ws=new WebSocket(url,'mqtt');me.binaryType='arraybuffer';me.onopen=()=>{heard=Date.now();raw(0x10,[...mstr('MQTT'),4,2,0,40,...mstr('kd'+low(16))])};
+  me.onmessage=e=>{heard=Date.now();const a=new Uint8Array(e.data),j=new Uint8Array(buf.length+a.length);j.set(buf);j.set(a,buf.length);buf=j;for(;;){let i=1,n=0,m=0;for(;;){if(i>=buf.length)return;const c=buf[i++];n+=(c&127)<<m;m+=7;if(c<128)break}if(buf.length<i+n)return;const k=buf[0]>>4,b=buf.slice(i,i+n);buf=buf.slice(i+n);
+   if(k==2){if(b[1])return me.close();isUp=true;wait=1000;subs.forEach(sub);on.open?.()}if(k==3&&!dead){const q=b[0]*256+b[1];let v;try{v=JSON.parse(DE.decode(b.slice(2+q)))}catch(_){continue}if(v&&typeof v=='object')on.msg(v)}}};
+  me.onclose=()=>{if(me!=ws)return;clearInterval(hb);isUp=false;if(dead)return;on.down?.();setTimeout(()=>dead||go(),wait);wait=Math.min(wait*2,20000)};clearInterval(hb);hb=setInterval(()=>{if(Date.now()-heard>35000)return me.close();raw(0xC0,[])},12000)};go();
+ return{sub:t=>{subs.push(t);if(isUp)sub(t)},pub:(t,v)=>{if(isUp)raw(0x30,[...mstr(t),...EN.encode(v)])},close:()=>{dead=true;clearInterval(hb);ws.close()},get up(){return isUp}}};
+/* numbered sending and receiving */
+const outbox=put=>{let n=0;const old=[];return{get n(){return n},send:x=>{const f={...x,q:++n};old.push(f);if(old.length>400)old.shift();put(f)},again:from=>{if(!old.length||old[0].q>from)return false;old.filter(f=>f.q>=from).slice(0,60).forEach(put);return true}}};
+const inbox=(next,give,want)=>{const held=new Map;let asked=0;const gap=()=>{const t=Date.now();if(t-asked>500){asked=t;want(next)}},run=()=>{while(held.has(next)){const h=held.get(next);held.delete(next);next++;give(h)}};return{last:0,feed:f=>{if(f.q<next)return;if(f.q>next){held.set(f.q,f);if(held.size>500)held.clear();return gap()}next++;give(f);run();if(held.size)gap()},beat:n=>{if(n>=next)gap()},jump:n=>{next=n;for(const k of held.keys())if(k<n)held.delete(k);run()}}};
+/* heads, hands, walking and aiming are sent once, unnumbered by the resender: only the newest matters (z counts them) */
+const quick=t=>/^\{"k":"(hd|wk|pv)/.test(t);let zOut=0;
+const about=()=>{const L=G?(G.lobby?LB:G.pl):[];return{name:NET.gname,host:L.find(p=>p.human&&!p.peer)?.name||'',people:L.filter(p=>p.human).length,going:!!G&&!G.lobby}};
+const hostOnline=()=>new Promise((ok,no)=>{const gid=low(12),D=ROOT+gid+'/d',U=ROOT+gid+'/u',kin=new Map;let ready=false,links=[],beat;const pub=v=>{const x=JSON.stringify(v);links.forEach(l=>l.pub(D,x))},out=outbox(pub),put=(to,t)=>quick(t)?pub({to,m:t,z:++zOut}):out.send({to,m:t});
+ const shut=()=>{clearInterval(beat);clearTimeout(late);NET.cast=null;links.forEach(l=>l.close())},late=setTimeout(()=>{if(!ready){shut();no('DOWN')}},15000);
+ const got=v=>{const f=String(v.f||'').slice(0,24);if(!f)return;let c=kin.get(f);
+  if(v.hi){if(!c){c={z:0,box:inbox((+v.n||0)+1,x=>fromPeer(f,String(x.m)),n=>pub({to:f,w:n}))};kin.set(f,c)}c.t=Date.now();if(!NET.conns.has(f))NET.conns.set(f,x=>put(f,x));fromPeer(f,String(v.m));return}
+  if(!c)return pub({to:f,r:1});c.t=Date.now();if(v.w){if(!out.again(+v.w))resync(f);return}if(v.b!==undefined)return c.box.beat(+v.b);if(v.q)return c.box.feed(v);if(v.m&&(!v.z||v.z>c.z)){c.z=v.z||c.z;fromPeer(f,String(v.m))}};
+ links=RELAYS.map(u=>{const l=relay(u,{open:()=>{if(!ready){ready=true;clearTimeout(late);ok(shut)}},msg:got});l.sub(U);return l});NET.cast=t=>{if(NET.conns.size)put(undefined,t)};NET.end=()=>pub({end:1});
+ beat=setInterval(()=>{if(NET.role!='host')return;const x=JSON.stringify({...about(),g:gid});links.forEach(l=>l.pub(ROOT+'i/'+gid,x));if(kin.size)pub({b:out.n});for(const[f,c]of kin)if(Date.now()-c.t>25000){kin.delete(f);gone(f)}},2000)});
+const resync=id=>{const me=G?G.pl.findIndex(p=>p.peer==id):-1;if(me>=0)txTo(id,{k:'G',me,g:mask(G,me),sync:1})};
+/* the menu listens for running games */
+let BR=null;
+const gameList=(l,none)=>{const e=$('games');if(!l.length){const p=document.createElement('p');p.textContent=none;return e.replaceChildren(p)}e.replaceChildren(...l.map(([t,s,f])=>{const b=document.createElement('button'),q=document.createElement('span');b.textContent=t;q.textContent=s;b.append(q);b.onclick=f;return b}))};
+const drawGames=()=>{const B=BR;if(!B)return;for(const[k,x]of B.g)if(Date.now()-x.t>9000)B.g.delete(k);const isUp=B.links.some(l=>l.up),l=[...B.g.values()],wait=Date.now()-B.t<6000,key=JSON.stringify([isUp,wait,l.map(x=>x.v)]);if(key==B.key)return;B.key=key;
+ gameList(l.map(({v})=>{const k=+v.people||1;return[String(v.name).slice(0,22),`${String(v.host).slice(0,12)}'s game, ${k} ${k==1?'person':'people'} in, ${v.going?'already playing':'waiting to start'}`,()=>joinGame(String(v.g))]}),wait?'Looking for games…':isUp?'No open games yet. Host one below, or wait here and it will appear.':'Cannot reach the game relays. Check the internet. Trying again…')};
+const browse=()=>{if(self.claude||NET.role)return;if(BR)return;const B=BR={t:Date.now(),key:'',g:new Map,links:[]};B.links=RELAYS.map(u=>{const l=relay(u,{open:drawGames,down:drawGames,msg:v=>{if(BR!=B||!/^[a-z]{12}$/.test(v.g))return;B.g.set(v.g,{v,t:Date.now()});if(B.g.size>30)B.g.delete(B.g.keys().next().value);drawGames()}});l.sub(ROOT+'i/+');return l});B.iv=setInterval(drawGames,1000);drawGames()};
+const unbrowse=()=>{const B=BR;if(!B)return;BR=null;clearInterval(B.iv);B.links.forEach(l=>l.close())};
+const joinGame=gid=>{if(NET.role)return;audio();note('Joining…');busy(true);const name=myName(),D=ROOT+gid+'/d',U=ROOT+gid+'/u',t0=Date.now();let links=[],box=null,heard=Date.now(),hiT=0,warned=false,z=0;G=null;NET.role='guest';unbrowse();
+ const pub=v=>{const x=JSON.stringify({f:ME,...v});links.forEach(l=>l.pub(U,x))},out=outbox(pub),hi=()=>{if(Date.now()-hiT<1500)return;hiT=Date.now();pub({hi:1,n:out.n,m:JSON.stringify({k:'hello',name,key:KEY})})};
+ const got=v=>{if(NET.role!='guest')return;heard=Date.now();if(warned){warned=false;say('Connected again')}if(v.end)return lose('The host closed the game.');if(v.to&&v.to!=ME){if(v.q&&box)box.feed(v);return}if(v.r)return hi();if(v.w){if(!out.again(+v.w))hi();return}if(v.b!==undefined)return box?box.beat(+v.b):0;if(!v.m)return;
+  if(v.q&&v.to==ME&&/^\{"k":"(G|full)"/.test(v.m)&&(!box||v.m.endsWith('"sync":1}'))){if(!box){box=inbox(v.q+1,x=>{if(!x.to||x.to==ME)fromHost(String(x.m))},n=>pub({w:n}));box.last=v.q+1;note('');busy(false);return fromHost(String(v.m))}if(v.q<box.last)return;box.last=v.q+1;fromHost(String(v.m));return box.jump(v.q+1)}
+  if(v.q)box?.feed(v);else if(box&&(!v.z||v.z>z)){z=v.z||z;fromHost(String(v.m))}};
+ links=RELAYS.map(u=>{const l=relay(u,{open:()=>{hiT=0;hi()},msg:got});l.sub(D);return l});NET.up=t=>quick(t)?pub({m:t,z:++zOut}):out.send({m:t});NET.end=()=>pub({m:'{"k":"bye"}'});
+ const iv=setInterval(()=>{const q=Date.now()-heard;if(!box){hi();if(Date.now()-t0>20000)lose('That game did not answer. Try tapping it again.');return}pub({b:out.n});if(q>9000){warned=true;say('Connection is weak. Trying to reconnect…')}if(q>60000)lose('The link to the host was lost. Tap the game again to take your company back.')},2000);
+ NET.shut=()=>{clearInterval(iv);links.forEach(l=>l.close())}};
+const WHY={DOWN:'Could not reach the game relays. Check the internet and try again.'};
+const busy=v=>{$('bhost').disabled=v},myName=()=>{const n=clean($('nname').value);try{localStorage.kdName=n}catch(e){}return n};
+const openRoom=async()=>{note('Opening your game…');unbrowse();try{NET.shut=await hostOnline()}catch(e){note(WHY[e]||WHY.DOWN);browse();return false}NET.role='host';note('');return true};
+const gname=()=>String($('gname').value).replace(/\s+/g,' ').trim().slice(0,22)||'Kelly Down';
+const hostGame=async()=>{audio();busy(true);const n=myName();NET.gname=gname();if(await openRoom()){opts();LB=[{name:n,human:true,c:0}];lobby()}busy(false)};
+/* the buttons that make sense right now, shared by the screen and the headset panel */
+const acts=()=>{if(phase!='play'||!SH)return[];const o=[],n=G.pl.length;
+ if(G.lobby){if(NET.role=='host'){if(n>1)o.push([`Start with ${n}`,()=>start(LB)]);if(n<8)o.push(['Add computer',()=>{const c=freeC(LB);LB.push({name:CN[c],human:false,c});lobby()},1]);if(LB.some(p=>!p.human))o.push(['Remove computer',()=>{LB.splice(LB.findLastIndex(p=>!p.human),1);lobby()},1])}return o}
+ if(SH.win>=0&&idle()){if(boss())o.push(['Play again',()=>{if(NET.role){LB=G.pl.map(({name,human,c,key,peer})=>({name,human,c,key,peer}));lobby()}else start(G.pl.map(({name,human,c})=>({name,human,c})))}]);return o}
+ if(!mine())return o;const p=G.pl[view];
+ if(G.phase=='bid'){const b=G.bid.amt;for(const d of[1,5,10,25])if(b+d<=p.cash)o.push([`Bid ${$k(b+d)}`,()=>play({a:'bid',amt:b+d})]);o.push(['Drop out',()=>play({a:'out'}),1]);return o}
+ if(tgt>=0){for(const r of rigs(G,tgt))if(r.cost<=p.cash)o.push([`${r.to-r.from>1?r.from?'Straight to 3rd':'Full depth':'Drill '+ORD[r.to]+' level'}, ${$k(r.cost)}`,()=>play({a:'drill',c:tgt,r:r.r})]);if(!o.length&&rigs(G,tgt).length)o.push([`Not enough cash (${$k(rigs(G,tgt)[0].cost)})`,()=>{},1]);o.push(['Back',()=>{mark([]);tell()},1]);return o}
+ if(sel.length){const m=minBid(sel.length);if(p.cash>=m)o.push([`Put ${sel.length} up, ${$k(m)}`,()=>play({a:'lease',cells:sel})]);if(sel.length<9)o.push(['Fill to 9',pickForMe,1]);o.push(['Clear',()=>mark([]),1]);return o}
+ if(canLoan(p))o.push(['Borrow $100k',()=>play({a:'loan'})]);if(p.cash>=3&&canLease(G,view))o.push(['Suggest land',pickForMe,1]);o.push([G.round?'Pass, keep the payday':'Pass',()=>play({a:'pass'}),1]);return o};
+/* ===== where things are ===== */
+const JS=1/72,FK=1/75,EYEY=1.4;
+const seatOf=id=>{const n=Math.max(2,SH.pl.length),a=id/n*TAU,s=Math.sin(a),c=Math.cos(a),r=1/Math.max(Math.abs(s)/1.12,Math.abs(c)/.96),x=s*Math.min(r,1.32),z=c*Math.min(r,1.32);return{x,z,yaw:Math.atan2(x,z)}};
+const tweak={a:0,d:0,y:0},look={x:0,y:0,z:0};
+/* the rig is the frame the player stands in: a seat at the table, or shrunk down on the field */
+const rig=()=>{if(field)return{m:M(T(fPos.x,TY+gyW(fPos.x,fPos.z)+1.7*FK,fPos.z),RY(fPos.yaw)),k:FK};const s=seatOf(view),a=s.yaw+tweak.a,r=Math.hypot(s.x,s.z)-tweak.d,q=tweak.a?{x:Math.sin(a)*Math.min(1.12,r),z:Math.cos(a)*Math.min(1.12,r)}:{x:Math.sin(s.yaw)*r,z:Math.cos(s.yaw)*r};return{m:M(T(q.x,EYEY+tweak.y,q.z),RY(a)),k:1}};
+const depth=()=>{try{xr?.updateRenderState(field?{depthNear:.08,depthFar:9000}:{depthNear:.05,depthFar:420})}catch(e){}};
+const setField=v=>{field=v;look.x=look.y=0;$('bview').textContent=v?'Table view':'Field view';uiDirty=true;depth()},toggle=()=>{if(phase!='play')return;wasField=null;setField(!field)};
+const walk=(mx,mz,dt)=>{const k=.13*dt;fPos.x=clamp(fPos.x+mx*k,-W*U/2-.03,W*U/2+.03);fPos.z=clamp(fPos.z+mz*k,-H*U/2-.03,H*U/2+.03)};
+/* ===== panels in the headset ===== */
+const DM=M(T(-.6,-.12,-.7),RY(.72),RX(-.12)),SM=M(T(.6,-.12,-.7),RY(-.72),RX(-.12)),BM=T(0,.29,-1.35),DW=.46,DH=.4025;
+const dc=canvas(640,560),sc=canvas(640,560),bc=canvas(1024,150),gc=canvas(256,360);let dT,sT,bT,gT,deskR=[],deskH=-1;
+const fit=(c,f,t,px,w)=>{do c.font=f(px);while(c.measureText(t).width>w&&--px>12)};
+const wide=()=>{if(!G||G.lobby)return['Lobby','Waiting for the host to start'];const p=SH.pl[view];return[$k(p.cash)+' cash',`Payday ${$k(p.sal)}, worth ${$k(net(p))}${p.owed?`, owes ${$k(p.owed)}`:''}`]};
+const roundT=()=>{if(!SH||SH.lobby)return'Lobby';const v=+SH.opt.slice(1),e=SH.opt[0]=='r';return(SH.round?`Round ${SH.round}${e?' of '+v:''}`:'Land round')+(e?'':`, first to ${$k(v)}`)};
+const deskActs=()=>[...acts(),...(G.lobby?[]:[[field?'Back to the table':'Field view',toggle,1]])];
+const drawDesk=()=>{const c=dc,[a,b]=wide();c.clearRect(0,0,640,560);c.fillStyle='#ffeccd';rr(c,0,0,640,560,26);c.fillStyle=css(COL[SH.pl[view].c]);rr(c,0,0,26,560,[26,0,0,26]);c.textBaseline='middle';c.textAlign='left';c.fillStyle='#2a1712';fit(c,FD,a,84,560);c.fillText(a,54,68);fit(c,FB,b,32,560);c.fillText(b,54,136);
+ const o=deskActs();deskR=o.map((q,i)=>{const two=o.length>3,w=two?276:562,x=52+(two?i%2*286:0),y=184+(two?i>>1:i)*120;c.fillStyle=i==deskH?'#ffc145':q[2]?'#e2c795':'#d23a1e';rr(c,x,y,w,108,14);c.fillStyle=i==deskH||q[2]?'#2a1712':'#fff';fit(c,FB,q[0],36,w-24);c.textAlign='center';c.fillText(q[0],x+w/2,y+55);c.textAlign='left';return[x,y,x+w,y+108,q[1]]});dT=tex(c.canvas,dT)};
+const drawScore=()=>{const c=sc,P=SH.pl,h=Math.min(84,476/P.length);c.clearRect(0,0,640,560);c.fillStyle='#2a1712';rr(c,0,0,640,72+h*P.length+12,26);c.textBaseline='middle';c.fillStyle='#ffc145';c.textAlign='left';c.font=FD(46);c.fillText(roundT(),26,38);c.font=FB(24);c.textAlign='right';c.fillText('cash',490,42);c.fillText('payday',616,42);
+ P.forEach((p,i)=>{const y=72+h*i,on=!SH.lobby&&SH.win<0&&i==actor(SH);if(on){c.fillStyle='#ffeccd';rr(c,10,y+2,620,h-4,12)}c.fillStyle=css(COL[p.c]);rr(c,26,y+h/2-15,30,30,6);c.fillStyle=on?'#2a1712':'#fff';c.textAlign='left';fit(c,FB,p.name,34,290);c.fillText(p.name,74,y+h/2+1);if(SH.lobby)return;c.textAlign='right';c.font=FB(34);c.fillText($k(p.cash),490,y+h/2+1);c.fillStyle=on?'#9c2410':'#ffc145';c.fillText('+'+$k(p.sal),616,y+h/2+1)});sT=tex(c.canvas,sT)};
+const drawBan=()=>{const c=bc;c.clearRect(0,0,1024,150);if(msg){const L=msg.split('\n');c.fillStyle='#2a1712';rr(c,0,0,1024,150,20);c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';L.forEach((l,i)=>{fit(c,FB,l,L.length>1?44:52,970);c.fillText(l,512,78+(i-(L.length-1)/2)*58)})}bT=tex(c.canvas,bT)};
+/* the depth gauge that hangs over a hole while it is drilled */
+const drawGauge=(e,z,done)=>{const c=gc,Y=l=>34+l*96,sea=SH.sea[e.c],col=['#c98a4b','#9c4a30','#4b3a44'];c.clearRect(0,0,256,360);c.fillStyle='#ffeccd';rr(c,0,0,256,360,22);c.fillStyle=sea?'#2c8a93':'#7f9a3a';c.fillRect(14,16,228,20);col.forEach((k,i)=>{const oil=done&&e.hit==i+1;c.fillStyle=oil?'#120c0a':k;c.fillRect(14,Y(i)+2,228,94);c.fillStyle='#fff';c.font=FD(38);c.textAlign='left';c.textBaseline='middle';c.fillText(ORD[i+1],26,Y(i)+50);c.textAlign='right';if(oil||done&&!e.hit&&i==e.to-1||!done&&z>i&&z<=i+1){c.fillStyle=oil?'#ffc145':'#fff';c.fillText(oil?'OIL':done?'DRY':Math.round((z-i)*100)+'%',232,Y(i)+50)}else if(i<e.from||i<Math.floor(z)&&!(done&&e.hit==i+1)){c.fillStyle='#ffffff99';c.fillText('dry',232,Y(i)+50)}});
+ const y=Y(z);c.fillStyle=done&&e.hit?'#120c0a':'#e9e2d6';c.fillRect(122,14,12,y-14);c.fillStyle='#ffc145';c.beginPath();c.moveTo(108,y-12);c.lineTo(148,y-12);c.lineTo(128,y+12);c.fill();c.fillStyle='#2a1712';c.font=FB(20);c.textAlign='center';c.fillText(done?(e.hit?'+'+$k(e.gain)+' every payday':'No oil here yet'):'Drilling',128,341);gT=tex(c.canvas,gT)};
+let sig='';const ui=()=>{uiDirty=false;if(phase!='play')return;const el=(t,x)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;return e};$('rnd').textContent=roundT();
+ $('seats').replaceChildren(...SH.pl.map(p=>{const d=el('div'),i=el('i');i.style.background=css(COL[p.c]);d.append(i,el('span',p.name));if(!SH.lobby)d.append(el('b',$k(p.cash)),el('em','+'+$k(p.sal)));if(!SH.lobby&&SH.win<0&&p.id==actor(SH))d.className='on';return d}));
+ const[a,b]=wide();$('mc').textContent=a;$('mi').textContent=b;$('me').style.borderColor=css(COL[SH.pl[view].c]);$('say').textContent=msg;$('bride').textContent='Ride along: '+(ride?'on':'off');
+ const o=acts(),s=o.map(q=>q[0]).join('|')+phase+sel.join()+tgt+view+G.phase+G.turn;if(s!=sig){sig=s;$('acts').replaceChildren(...o.map(q=>{const e=el('button',q[0]);if(q[2])e.className='q';e.onclick=()=>{q[1]();uiDirty=true};return e}))}
+ if(xr){drawDesk();drawScore();drawBan()}};
+/* ===== pointing ===== */
+const pick=(o,d)=>{const t=(TY+.006-o[1])/d[1];if(!(t>0))return null;const x=Math.floor((o[0]+d[0]*t)/U+W/2),z=Math.floor((o[2]+d[2]*t)/U+H/2);return x>=0&&z>=0&&x<W&&z<H?{c:z*W+x,t}:null};
+let hovC=-1;const hover=h=>{hovC=h?h.c:-1};
+/* flat camera */
+const keys=new Set;let ptr=new Map,moved=0,pinch=0;
+const flatCam=()=>{const a=cv.clientWidth/cv.clientHeight;if(phase!='play'){const w=clock*.045+2.6,e=[Math.sin(w)*1.42,1.33,Math.cos(w)*1.42];return mm(lookM(e,[0,TY+.04,0]),T(a>1.2?-.4:0,0,0))}
+ if(field){const r=rig();return M(r.m,S(r.k),RY(look.y),RX(look.x+.06))}const h=seatOf(view).yaw+look.y,el=clamp(.95+look.x,.16,1.5),D=(a<.95?1.42/Math.max(a,.42):1.66)*Math.exp(look.z),q=a<.95?.02:.15,s=[Math.sin(h)*q,0,Math.cos(h)*q];return lookM([Math.sin(h)*Math.cos(el)*D+s[0],TY+Math.sin(el)*D,Math.cos(h)*Math.cos(el)*D+s[2]],[s[0],TY,s[2]])};
+const flatP=()=>{const a=cv.clientWidth/cv.clientHeight;return field?persp(1.1,a,.12,9000):persp(a<.95?1.05:.86,a,.04,420)};
+const flatRay=e=>{const c=flatCam(),P=flatP(),b=cv.getBoundingClientRect(),d=md(c,[((e.clientX-b.left)/b.width*2-1)/P[0],(1-(e.clientY-b.top)/b.height*2)/P[5],-1]);return[c.slice(12,15),norm(d)]};
+cv.addEventListener('pointerdown',e=>{audio();ptr.set(e.pointerId,[e.clientX,e.clientY]);if(ptr.size==1)moved=0;else moved=99;pinch=0;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{const o=ptr.get(e.pointerId);if(!o){if(phase=='play'&&!xr&&e.pointerType!='touch')hover(pick(...flatRay(e)));return}const dx=e.clientX-o[0],dy=e.clientY-o[1];moved+=Math.abs(dx)+Math.abs(dy);ptr.set(e.pointerId,[e.clientX,e.clientY]);if(phase!='play'||moved<7)return;
+ if(ptr.size==2){const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)look.z=clamp(look.z-Math.log(d/pinch),-1.1,.5);pinch=d;return}look.y+=dx*(field?.004:-.005);look.x=clamp(look.x+dy*(field?.004:.005),field?-1.2:-.8,field?1.2:.5)});
+const rel=e=>{if(ptr.delete(e.pointerId)&&moved<7&&phase=='play'&&!xr&&e.type=='pointerup'&&e.button!=2){const h=pick(...flatRay(e));if(h)tap(h.c)}};cv.addEventListener('pointerup',rel);cv.addEventListener('pointercancel',rel);
+cv.addEventListener('contextmenu',e=>{e.preventDefault();if(mine())mark([])});cv.addEventListener('wheel',e=>{e.preventDefault();look.z=clamp(look.z+e.deltaY*.0008,-1.1,.5)},{passive:false});
+addEventListener('keydown',e=>{if(phase!='play'||/INPUT|SELECT/.test(e.target.tagName))return;if(/^(Key[WASD]|Arrow)/.test(e.code)&&field){keys.add(e.code);e.preventDefault()}if(e.key=='v')toggle()});
+addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>keys.clear());
+$('bview').onclick=toggle;$('bride').onclick=()=>{ride=!ride;uiDirty=true;try{localStorage.kdRide=ride?'1':'0'}catch(e){}};$('bsnd').onclick=()=>{mute=!mute;$('bsnd').textContent=mute?'Sound off':'Sound on'};$('bmenu').onclick=()=>{leave();toMenu()};
+const tab=n=>{if(n&&phase=='menu')browse();else if(!NET.role)unbrowse();$('pl').hidden=n;$('pn').hidden=!n;$('tl').setAttribute('aria-pressed',!n);$('tn').setAttribute('aria-pressed',n)};
+$('tl').onclick=()=>tab(false);$('tn').onclick=()=>tab(true);$('bhost').onclick=hostGame;const any=a=>a[Math.floor(Math.random()*a.length)];$('nname').value=any(CN);$('gname').value=any(['Prairie','Sunset','Windy','Golden','Dusty','Gravel','Lucky','Coyote'])+' '+any(['Creek','Flats','Coulee','Ridge','Junction','Butte','Section','Landing']);try{if(localStorage.kdName)$('nname').value=localStorage.kdName}catch(e){}
+addEventListener('pagehide',()=>{if(NET.end)for(let i=0;i<3;i++)NET.end();up({k:'bye'})});
+if(self.claude){busy(true);note('Playing together works from your own web address, because this page is not allowed to connect to other players.')}
+$('rows').replaceChildren(...CN.map((n,i)=>{const d=document.createElement('div'),c=document.createElement('i'),t=document.createElement('input'),s=document.createElement('select');c.style.background=css(COL[i]);t.value=n;t.maxLength=12;t.id='n'+i;t.setAttribute('aria-label','Name of company '+(i+1));s.id='k'+i;s.setAttribute('aria-label','Who runs company '+(i+1));for(const o of i?['Computer','Person','Empty']:['Person','Computer'])s.append(new Option(o=='Person'&&!i?'You':o,o));if(i>3)s.value='Empty';s.onchange=()=>rowsee();d.append(c,t,s);return d}));
+const rowsee=()=>CN.forEach((_,i)=>$('k'+i).parentNode.hidden=i>3&&$('k'+i).value=='Empty'&&$('k'+(i-1)).value=='Empty');rowsee();
+const begin=()=>{audio();const l=CN.map((n,i)=>({name:$('n'+i).value.trim()||n,human:$('k'+i).value=='Person',c:i,off:$('k'+i).value=='Empty'})).filter(q=>!q.off);if(l.length<2||!l.some(q=>q.human)){$('vrnote').textContent='You need at least two companies, and at least one run by a person.';return false}opts();start(l.map(({off,...q})=>q));return true};
+$('bplay').onclick=begin;
+$('bres').onclick=async()=>{const s=store();if(!s)return;audio();if(s.net&&!self.claude){tab(true);busy(true);NET.gname=typeof s.net=='string'?s.net:gname();const k=await openRoom();busy(false);if(!k)return}G=s.g;skill=s.skill;for(const p of G.pl)if(p.key){p.peer=null;p.human=false}view=(G.pl.find(p=>p.human)||G.pl[0]).id;if(!NET.role&&G.pl[actor(G)].human)view=actor(G);enter();if(NET.role)say('Others can rejoin by tapping '+NET.gname)};
+/* ===== VR ===== */
+let vrOK=false,xr=null,refSpace,home=null,hands=[],xb={},headW=null,EYE=[0,1.5,1];
+if(navigator.xr)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{vrOK=ok;$('bvr').disabled=!ok;$('bvr2').hidden=!ok||phase!='play';$('vrnote').textContent=ok?'Headset ready. Sit or stand, face forward, then press Enter VR.':'No headset here. To play in VR, open this same address in your headset’s browser.'}).catch(()=>$('vrnote').textContent='VR is blocked on this page. Open your own web address for this game in your headset’s browser.');else $('vrnote').textContent='This browser has no VR. You can still play on this screen.';
+const goVR=async()=>{try{audio();const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});xr=s;$('bvr2').hidden=true;try{await gl.makeXRCompatible?.()}catch(_){}s.updateRenderState({baseLayer:new XRWebGLLayer(s,gl,LITE?{framebufferScaleFactor:.9}:{})});depth();try{if(LITE)s.renderState.baseLayer.fixedFoveation=1}catch(_){}refSpace=await s.requestReferenceSpace('local');home=null;uiDirty=true;
+  s.addEventListener('end',()=>{xr=null;hands=[];$('bvr2').hidden=!vrOK;requestAnimationFrame(flat)});
+  s.addEventListener('selectstart',e=>{const h=hands.find(q=>q.src==e.inputSource);if(!h)return;audio();if(h.btn>=0){deskR[h.btn]?.[4]();uiDirty=true}else if(h.hit){tap(h.hit.c);if(sel.includes(h.hit.c))paint=e.inputSource}});s.addEventListener('selectend',e=>{if(paint==e.inputSource)paint=null});s.addEventListener('squeezestart',()=>{if(mine()&&(sel.length||tgt>=0)){mark([]);tell()}});
+  if(phase!='play'&&!begin()){s.end();return}s.requestAnimationFrame(vrFrame)}catch(e){$('vrnote').textContent='VR did not start: '+e.message}};let paint=null;
+$('bvr').onclick=$('bvr2').onclick=goVR;
+/* ===== drawing ===== */
+const SHN=LITE?2048:3072,shT=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,shT);gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,SHN,SHN);for(const[a,b]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,a,b);const shF=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,shF);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,shT,0);gl.drawBuffers([gl.NONE]);
+const SV=(()=>{const r=1.12,v=rinv(lookM([SUN[0]*1.6,TY+SUN[1]*1.6,SUN[2]*1.6],[0,TY,0]));return mm([1/r,0,0,0,0,1/r,0,0,0,0,-2/3.2,0,0,0,-1,1],v)})();
+const glow=(()=>{const c=canvas(128,128);c.fillStyle='#ffffff66';rr(c,6,6,116,116,14);c.strokeStyle='#fff';c.lineWidth=10;c.beginPath();c.roundRect(9,9,110,110,12);c.stroke();return tex(c.canvas)})();
+let list=[],glows=[],DT=.016;
+const jack=(d,x,c,l,ph,sh=true)=>{const a=Math.sin(ph)*.21;d(jackM[l-1],x,c,sh);d(beamM,M(x,T(0,3.36,-.2),RX(a)),c,sh);d(crankM,M(x,T(0,1.35,1.5),RX(-ph+Math.PI*1.5)),c,sh);const y0=3.36-Math.sin(a)*1.9,z0=-.2+Math.cos(a)*1.9,y1=1.35-Math.cos(ph-Math.PI*1.5)*-.9,z1=1.5+Math.sin(-ph+Math.PI*1.5)*.9,l2=Math.hypot(y1-y0,z1-z0);for(const s of LITE?[]:[-1,1])d(rodM,M(x,T(s*.42,y0,z0),RX(Math.atan2(-(z1-z0),-(y1-y0))),S(.09,l2,.09)),0,sh)};
+const scene=()=>{list=[];glows=[];const d=(m,x,c=0,sh=true)=>list.push({m,x,c,sh}),g=SH;newMap();
+ const k=g.own.join('')+g.ls.join()+g.w.join('')+g.pl.map(p=>p.c).join('');if(k!=fKey){fKey=k;if(fieldM){gl.deleteBuffer(fieldM.vb);gl.deleteVertexArray(fieldM.a)}fieldM=mkField(g)}d(boardM,ID);d(fieldM,ID);
+ const e=cur?.ev.k=='drill'?cur.ev:null,t=e?cur.t:0,D=e?DT0(e):0;
+ for(let c=0;c<N;c++){const w=g.w[c];if(w<4)continue;const o=COL[g.pl[g.own[c]].c],l=w-3,p=cx(c,gy(c));let s=1;if(e?.c==c){s=ease(clamp((t-D-1.5)/.7,0,1));if(s<=0)continue}
+  if(g.sea[c]){const x=M(T(...p),RY(c%4*Math.PI/2),S(JS*1.05*s));d(platM[l-1],x,o);d(flameM,M(x,T(-3.6,4.85,-2.65),S(1+Math.sin(clock*13+c)*.12,1.2+Math.sin(clock*17+c*2)*.25,1)),0,false)}else jack(d,M(T(...p),RY(Math.floor(h3(c,1,2)*4)*Math.PI/2),S(JS*s)),o,l,clock*(1.5+l*.12)+c*1.7)}
+ for(const[x,z,yaw,s,c]of BIG)jack(d,M(T(x,-.6,z),RY(yaw),S(s)),COL[c],1,clock*1.1+x,false);
+ /* drilling */
+ if(e){const p=cx(e.c,gy(e.c)),out=t>D+1.6?ease(clamp((t-D-1.6)/.6,0,1)):0,inn=ease(clamp(t/.7,0,1)),s=JS*(1-out)*Math.min(1,inn*1.05);let z=e.from?clamp((t-.8)/.6,0,1)*e.from:0;z=Math.max(z,Math.min(e.hit||e.to,e.from+Math.max(0,(t-D)/1.35+(e.hit||e.to)-e.from)));if(t>=D)z=e.hit||e.to;
+  if(s>.0005){const jig=t<D&&t>.8?Math.sin(clock*70)*.0004:0,x=M(T(p[0]+jig,p[1]+(1-inn)*.3,p[2]),RY(.5),S(s)),h=8.2-(z%1||(z>0&&t>=D?1:0))*5.4;d(rigM,x,COL[g.pl[e.id].c]);d(pipeM,M(x,RY(clock*9),S(1,h,1)));d(blockM,M(x,T(0,h+.3,0)))}
+  if(cur.done&&e.hit&&t<D+2.1){const k=t-D,h=Math.min(1,k*3)*(1-ease(clamp((k-1.3)/.8,0,1)))*(.17+e.hit*.03);if(h>.002)for(const[w,q]of[[.028,1],[.05,.55]])d(pipeB,M(T(...p),RY(clock*20),S(w*(1+Math.sin(clock*40)*.12),h*q,w)),0x1c1210,false)}
+  if(t>.6&&t<D+2.5){const f=Math.floor(clock/.07);if(f!=cur.f||cur.done&&!cur.g2){cur.f=f;if(!cur.g2)drawGauge(e,z,!!cur.done);if(cur.done)cur.g2=1}const E=EYE,H=field?.047:.19,dx=E[0]-p[0],dz=E[2]-p[2],q=norm([dx,0,dz]),side=field?.058:0,ps=[p[0]+q[2]*side,p[1]+(field?.078:.24),p[2]-q[0]*side],lk=lookM(add(ps,sub(ps,E)),ps);for(let i=12;i<15;i++)lk[i]=ps[i-12];
+   const to=norm(sub(E,ps)),rx=norm(cross([0,1,0],to)),uy=cross(to,rx),bm=[...rx,0,...uy,0,...to,0,...ps,1];glows.push([mm(bm,S(H*.711,H,1)),[1,1,1,1],gT,1])}}
+ /* people round the table */
+ g.pl.forEach(p=>{const me=p.id==view&&phase=='play';if(me&&!field||phase=='play'&&!xr&&!field)return;const s=seatOf(p.id),q=xr||field?1.04:1.22,h=RT[p.id]?.hd&&RT[p.id].hs;let e=[s.x*q,xr||field?1.38:1.3,s.z*q],yaw=s.yaw+Math.sin(clock*.4+p.id*2)*.3,pit=-.42+Math.sin(clock*.7+p.id)*.06;if(!g.lobby&&g.win<0&&p.id==actor(g)){yaw=s.yaw;pit=-.55}if(h){e=h.slice(0,3);yaw=h[3];pit=h[4];d(handM,T(h[5],h[6],h[7]),0,false)}
+  d(sitM,M(T(e[0]+Math.sin(s.yaw)*.05,e[1],e[2]+Math.cos(s.yaw)*.05),RY(s.yaw)),COL[p.c],false);d(headM[(p.c*3+1)%4],M(T(...e),RY(yaw),RX(pit)),COL[p.c],false)});
+ /* and the ones walking the field */
+ RT.forEach((r,i)=>{const w=r.ws;if(!w||i==view||!g.pl[i])return;const x=M(T(w.x,TY+gyW(w.x,w.z)+1.62*FK,w.z),RY(w.yaw),S(FK*1.15));d(sitM,M(x,S(1.2,1.75,1.2)),COL[g.pl[i].c]);d(headM[(g.pl[i].c*3+1)%4],x,COL[g.pl[i].c])});
+ for(const q of parts)q.f?d(confM,M(T(...q.p),RX(q.r),RZ(q.r*.7),S(q.s)),q.c,false):d(blobM,M(T(...q.p),S(q.s,q.s*1.5,q.s)),q.c,false);
+ /* marks on the ground */
+ const pu=.7+Math.sin(clock*4)*.18,G1=(c,k,a=1,s=.94)=>glows.push([M(T(...cx(c,gy(c)+.0045)),RX(-Math.PI/2),S(U*s)),[k[0],k[1],k[2],a],glow]);
+ const rgb=h=>hex(h).map(v=>Math.min(1,v/255*1.1+.06));if(phase=='play'&&!g.lobby){if(g.phase=='bid')for(const c of g.bid.cells)G1(c,rgb(COL[g.pl[g.bid.hi].c]),pu);for(const c of pvs)G1(c,rgb(COL[g.pl[actor(g)].c]),pu*.8);
+  if(mine()&&g.phase=='turn'){for(const c of sel)G1(c,[1,1,1],1);if(tgt>=0)G1(tgt,[1,.95,.6],1);else if(!sel.length&&g.round)for(let c=0;c<N;c++)if(g.own[c]==view&&rigs(g,c).length)G1(c,[1,.9,.5],pu*.42,.8);if(hovC>=0&&!sel.includes(hovC)&&(g.own[hovC]<0||g.own[hovC]==view))G1(hovC,[1,1,1],.6)}
+  if(g.win>=0)for(let c=0;c<N;c++){const w=g.w[c];if(g.oil[c]&&w<4)G1(c,[1,.76,.2],.25+.25*g.oil[c]*pu,.4+.17*g.oil[c])}}};
+const draw=(V,P,e,eyeRig)=>{gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,shT);gl.activeTexture(gl.TEXTURE0);gl.useProgram(P1.p);const u=P1.u;gl.uniform3fv(u.uE,e);gl.uniformMatrix4fv(u.uV,false,V);gl.uniformMatrix4fv(u.uP,false,P);gl.uniformMatrix4fv(u.uS,false,SV);gl.uniform1i(u.uSh,1);gl.uniform1f(u.uT,clock%4000);
+ const vp=mm(P,V),pl=[[0,1],[0,-1],[1,1],[1,-1]].map(([a,s])=>{const q=[0,1,2,3].map(i=>vp[i*4+3]+s*vp[i*4+a]),l=Math.hypot(q[0],q[1],q[2]);return q.map(v=>v/l)});
+ const one=q=>{const c=q.x,s=Math.max(Math.hypot(c[0],c[1],c[2]),Math.hypot(c[4],c[5],c[6]),Math.hypot(c[8],c[9],c[10]));if(!pl.every(f=>f[0]*c[12]+f[1]*c[13]+f[2]*c[14]+f[3]>-q.m.r*s))return;gl.uniformMatrix4fv(u.uM,false,c);const t=hex(q.c);gl.uniform3f(u.uTint,t[0]/255,t[1]/255,t[2]/255);gl.bindVertexArray(q.m.a);gl.drawArrays(gl.TRIANGLES,0,q.m.n)};
+ for(const q of list)one(q);one({m:worldM,x:ID,c:0});
+ gl.useProgram(PK.p);gl.uniformMatrix4fv(PK.u.uV,false,V.map((v,i)=>i<12?v/Math.hypot(V[0],V[1],V[2]):v));gl.uniformMatrix4fv(PK.u.uP,false,P);gl.uniform1f(PK.u.uT,clock%4000);gl.depthFunc(gl.LEQUAL);gl.bindVertexArray(quadT.a);gl.drawArrays(gl.TRIANGLES,0,3);
+ gl.useProgram(PT.p);const w=PT.u;gl.uniformMatrix4fv(w.uV,false,V);gl.uniformMatrix4fv(w.uP,false,P);gl.uniform1i(w.uX,0);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);const tq=(x,t,c)=>{gl.uniformMatrix4fv(w.uM,false,x);gl.uniform4fv(w.uC,c);gl.bindTexture(gl.TEXTURE_2D,t);gl.bindVertexArray(quadT.a);gl.drawArrays(gl.TRIANGLES,0,6)};
+ for(const[x,c,t,z]of glows){if(z)gl.disable(gl.DEPTH_TEST);tq(x,t,c);if(z)gl.enable(gl.DEPTH_TEST)}
+ if(eyeRig){gl.disable(gl.DEPTH_TEST);const WW=[1,1,1,1];if(dT)tq(M(eyeRig,DM,S(DW,DH,1)),dT,WW);if(sT)tq(M(eyeRig,SM,S(DW,DH,1)),sT,WW);if(msg&&bT)tq(M(eyeRig,BM,S(.82,.12,1)),bT,WW);gl.useProgram(P1.p);gl.disable(gl.BLEND);for(const h of hands){const x=M(eyeRig,h.m);one({m:ctlM,x,c:COL[SH.pl[view].c]});one({m:rayM,x:M(x,S(1,1,h.t)),c:0});one({m:dotM,x:M(eyeRig,T(...add(h.p,mul(h.d,h.t))),S(.009)),c:0xffc145})}gl.enable(gl.DEPTH_TEST)}
+ gl.depthMask(true);gl.disable(gl.BLEND);gl.depthFunc(gl.LESS)};
+let shN=0;const shadow=()=>{if(LITE&&xr&&shN++%2)return;gl.bindFramebuffer(gl.FRAMEBUFFER,shF);gl.viewport(0,0,SHN,SHN);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(PS.p);gl.uniformMatrix4fv(PS.u.uS,false,SV);for(const q of list)if(q.sh){gl.uniformMatrix4fv(PS.u.uM,false,q.x);gl.bindVertexArray(q.m.a);gl.drawArrays(gl.TRIANGLES,0,q.m.n)}};
+/* little pictures of every find, drawn once */
+/* ===== every frame ===== */
+let last=0,beat=0,hdT=0,birdT=4;
+const update=dt=>{DT=dt;clock+=dt;for(let i=0;i<timers.length;)if(timers[i].t<=clock)timers.splice(i,1)[0].f();else i++;
+ if(!cur&&Q.length){cur={...Q.shift(),t:0};begin1(cur.ev)}
+ if(cur){cur.t+=dt;const e=cur.ev;if(e.k=='drill')drillStep(e);if(cur.t>=EV(e))end1(e)}
+ if(!xr&&field&&!wasField){const K=(a,b)=>keys.has(a)||keys.has(b)?1:0,f=K('KeyW','ArrowUp')-K('KeyS','ArrowDown'),q=K('KeyD','ArrowRight')-K('KeyA','ArrowLeft'),y=fPos.yaw+look.y;if(f||q)walk(-Math.sin(y)*f+Math.cos(y)*q,-Math.cos(y)*f-Math.sin(y)*q,dt)}
+ if(NET.role&&SH&&clock-wkT>.25){wkT=clock;const w=field?{x:+fPos.x.toFixed(3),z:+fPos.z.toFixed(3),yaw:+(fPos.yaw+(xr?0:look.y)).toFixed(2)}:null,s=JSON.stringify(w);if(s!=wkS){wkS=s;up({k:'wk',w});tx({k:'wk',id:view,w})}}
+ if(phase=='menu'&&SH.win>=0&&idle())demo();if(pend&&idle()){if(clock-pend[2]<8&&boss()&&G&&!G.lobby)act(pend[0],pend[1]);pend=null}drive();for(const q of parts){q.p=add(q.p,mul(q.v,dt));q.r+=dt*5;q.l-=dt;if(q.g)q.v[1]-=q.g*dt}parts=parts.filter(q=>q.l>0&&q.p[1]>(q.f?0:TY-.002));
+ if(phase=='play'&&(birdT-=dt)<0){birdT=9+Math.random()*14;snd.bird()}
+ for(const r of RT){if(r.hd)r.hs=(r.hs||r.hd).map((v,i)=>i==3?v+(((r.hd[3]-v+Math.PI)%TAU+TAU)%TAU-Math.PI)*Math.min(1,dt*9):mix(v,r.hd[i],Math.min(1,dt*9)));else r.hs=null;if(r.wk){const o=r.ws;r.ws=!o||Math.hypot(o.x-r.wk.x,o.z-r.wk.z)>.3?{...r.wk}:{x:mix(o.x,r.wk.x,Math.min(1,dt*7)),z:mix(o.z,r.wk.z,Math.min(1,dt*7)),yaw:r.wk.yaw}}else r.ws=null}
+ if(NET.role&&clock-hdT>.3&&SH&&G){hdT=clock;const h=xr&&!field&&headW?headW.map(v=>+v.toFixed(3)):null;if(NET.role=='host'&&RT[view])RT[view].hd=h;const v=NET.role=='guest'?{k:'hd',h}:{k:'hds',a:RT.map(r=>r.hd)},x=JSON.stringify(v);if(x!=NET.hx){NET.hx=x;tx(v);up(v)}}
+ if(uiDirty)ui();scene()};let wkT=0,wkS='null';
+const flat=now=>{if(xr)return;requestAnimationFrame(flat);const dt=clamp((now-last)/1000||.016,.001,.06);last=now;frame(dt)};
+const frame=dt=>{beat=performance.now();EYE=flatCam().slice(12,15);update(dt);const r=Math.min(devicePixelRatio,2),w=Math.round(cv.clientWidth*r),h=Math.round(cv.clientHeight*r);if(cv.width!=w||cv.height!=h){cv.width=w;cv.height=h}const c=flatCam();EYE=c.slice(12,15);const s=Math.hypot(c[0],c[1],c[2]),V=mm(S(1/s),rinv(c.map((v,i)=>i<12?v/s:v)));shadow();gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT);draw(V,flatP(),c.slice(12,15))};
+const vrFrame=(now,f)=>{const s=f.session;s.requestAnimationFrame(vrFrame);const dt=clamp((now-last)/1000||.011,.001,.06);last=now;const pose=f.getViewerPose(refSpace);if(!pose)return;beat=performance.now();const hm=[...pose.transform.matrix];
+ if(!home)home=M(RY(-Math.atan2(hm[8],hm[10])),T(-hm[12],-hm[13],-hm[14]));
+ let r=rig(),E=M(r.m,S(r.k));hands=[];let hb=-1,hh=null;for(const src of s.inputSources){const q=src.targetRaySpace&&f.getPose(src.targetRaySpace,refSpace);if(!q)continue;const m=mm(home,[...q.transform.matrix]),h={src,m,p:m.slice(12,15),d:norm(mul(m.slice(8,11),-1)),t:1.6,btn:-1,hit:null};
+  const L=rinv(DM),o=mp(L,h.p),d=md(L,h.d),t=-o[2]/d[2],X=((o[0]+d[0]*t)/DW+.5)*640,Y=(.5-(o[1]+d[1]*t)/DH)*560;if(t>0&&X>0&&X<640&&Y>0&&Y<560){h.t=t;h.btn=deskR.findIndex(b=>X>b[0]&&X<b[2]&&Y>b[1]&&Y<b[3]);if(h.btn>=0)hb=h.btn}else{const k=pick(mp(E,h.p),md(r.m,h.d));if(k){h.hit=k;h.t=Math.min(k.t/r.k,90);if(!hh||src.handedness=='right')hh=k}}hands.push(h);
+  const g=src.gamepad;if(g){const b=xb[src.handedness]||{},B=!!g.buttons[5]?.pressed,C=!!g.buttons[3]?.pressed,x=g.axes[2]??g.axes[0]??0,y=g.axes[3]??g.axes[1]??0,sx=Math.abs(x)>.7?Math.sign(x):Math.abs(x)<.35?0:b.sx||0;if(B&&!b.B)toggle();if(C&&!b.C){home=null;tweak.a=tweak.d=tweak.y=0}
+   if(field&&src.handedness=='left'){const f=md(mm(r.m,mm(home||ID,hm)),[0,0,-1]),q=norm([f[0],0,f[2]]);if(Math.hypot(x,y)>.18)walk(-q[2]*x-q[0]*y,q[0]*x-q[2]*y,dt)}else if(sx&&sx!=b.sx){if(field)fPos.yaw-=sx*Math.PI/6;else tweak.a+=sx*Math.PI/4}
+   if(!field&&Math.abs(y)>.25&&Math.abs(y)>Math.abs(x)){tweak.d=clamp(tweak.d-y*dt*.5,-.4,.6);tweak.y=clamp(tweak.y-y*dt*.2,-.25,.35)}xb[src.handedness]={B,C,sx}}}
+ if(paint&&hh){const h=hands.find(q=>q.src==paint);if(h?.hit&&h.hit.c!=hovC)tap(h.hit.c,true)}
+ hover(hh);if(hb!=deskH){deskH=hb;uiDirty=true}
+ if(home){const W=mm(r.m,mm(home,hm)),v=md(W,[0,0,-1]),H=hands.find(h=>h.src.handedness=='right')||hands[0],hp=H?mp(r.m,H.p):[W[12],W[13]-.4,W[14]];headW=[W[12],W[13],W[14],Math.atan2(-v[0],-v[2]),Math.asin(clamp(v[1],-1,1)),...hp]}
+ {const w=mm(E,mm(home||ID,hm));EYE=w.slice(12,15)}update(dt);r=rig();E=M(r.m,S(r.k));shadow();const L=s.renderState.baseLayer;gl.bindFramebuffer(gl.FRAMEBUFFER,L.framebuffer);gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT);if(!home)return;
+ for(const v of pose.views){const p=L.getViewport(v);gl.viewport(p.x,p.y,p.width,p.height);const q=mm(home,[...v.transform.matrix]),V=M(rinv(q),S(1/r.k),rinv(r.m));draw(V,[...v.projectionMatrix],mp(E,q.slice(12,15)),E)}};
+if(!window.TESTHOOK)setInterval(()=>{const n=performance.now();if(phase!='play'||n-beat<400)return;let t=Math.min((n-beat)/1000,3);beat=n;for(;t>0;t-=.05)update(Math.min(.05,t))},250);
+tab(!self.claude);$('bres').hidden=!store();demo();document.fonts?.ready.then(()=>uiDirty=true);
+if(window.TESTHOOK)window.TESTHOOK({frame,update,get G(){return G},get SH(){return SH},get view(){return view},get msg(){return msg},get cur(){return cur},get list(){return list},acts,mine,play,think:()=>think(G,1),act,tap,toggle,look,NET,idle,actor,get RT(){return RT},get desk(){return deskR},get field(){return field},get sel(){return sel},get xr(){return xr},fPos:v=>fPos=v,tweak,rig,cx,setField,clock:()=>clock,net,cvp:c=>{const p=cx(c,gy(c)),c0=flatCam(),s=Math.hypot(c0[0],c0[1],c0[2]),q=mp(mm(S(1/s),rinv(c0.map((v,i)=>i<12?v/s:v))),p),P=flatP();return[(q[0]*P[0]/-q[2]*.5+.5)*cv.clientWidth,(.5-q[1]*P[5]/-q[2]*.5)*cv.clientHeight]}});else requestAnimationFrame(flat);
+}
+</script></body></html>
